@@ -554,7 +554,7 @@ def cross_validate_model(
                     row_counts, evaluation_conditions
     """
     train = df[df["admissions_year"].isin(train_years)].copy()
-    train_valid = train.dropna(subset=target_column + feature_columns)
+    train_valid = train.dropna(subset=[target_column] + feature_columns)
 
     if train_valid.empty:
         return {
