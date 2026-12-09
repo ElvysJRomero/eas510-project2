@@ -100,8 +100,6 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
                 "hs_admissions_numeric",
                 "dir_totalstudents",
                 "dir_coursepassrate",
-                "dir_is_shared",
-                "dir_is_pk8",
                 "dir_has_tophs1",
             ]
             ridge_result = train_ridge_comparison(

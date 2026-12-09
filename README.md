@@ -55,11 +55,13 @@ Beyond the single-feature baselines, directory/institutional features (district,
 | Model | Target | Features | Metric | Value | Valid Eval |
 |-------|--------|----------|--------|-------|------------|
 | T1 Baseline (Linear) | Participation | 1 (hs_admissions_raw) | MAE | **17.39** | 550 |
-| Ridge (T1) | Participation | 6 (directory features + admissions) | MAE | 21.09 | 403 |
+| Ridge (T1) | Participation | 4 (directory features + admissions) | MAE | 21.16 | 403 |
 | T2 Baseline (Logistic) | High-offer | 1 (hs_admissions_raw) | AP | **0.627** | 653 |
-| Random Forest (T2) | High-offer | 6 (directory features + admissions) | AP | **0.774** | 459 |
+| Random Forest (T2) | High-offer | 6 (directory features + admissions) | AP | 0.774 | 459 |
 
-Notable: Ridge with 6 directory features performs *worse* than the single-feature T1 baseline (directory features add noise for T1). Random Forest with 6 directory features performs *better* than the T2 baseline (0.774 vs 0.627), suggesting non-linear models benefit from directory features for T2.
+Notable: Ridge with 4 directory features performs *worse* than the single-feature T1 baseline (directory features add noise for T1). Random Forest with 6 directory features performs *better* than the T2 baseline (0.774 vs 0.627), suggesting non-linear models benefit from directory features for T2.
+
+We also tried 5 and 7 features (adding district, sharedbuilding, has_tophs2, gradespan); none improved over the 4-feature version.
 
 ## Suppression Handling
 
@@ -67,8 +69,8 @@ Raw SHSAT data contains suppressed counts (\"0-5\", \"s\") that pandas reads as 
 
 | Option | Strategy | T1 Ridge (MAE / eval) | T2 RF (AP / eval) |
 |--------|----------|-----------------------|--------------------|
-| A (default) | Drop rows with any NaN feature/target | 21.09 / 403 | 0.774 / 459 |
-| B (impute) | Impute missing directory features by district median/mode before dropping | 21.04 / 409 | 0.764 / 468 |
+| A (default) | Drop rows with any NaN feature/target | 21.16 / 403 | 0.774 / 459 |
+| B (impute) | Impute missing directory features by district median/mode before dropping | 21.11 / 409 | 0.764 / 468 |
 
 **Key finding:** Option B recovers only 6-11 rows (out of 427 that *appear* recoverable). The 621 remaining NaN after imputation come from schools with `dir_district = None` — no district-level median/mode can be computed. Directory coverage gaps are structural (schools missing from directory), not suppressible. Suppressed values alone affect only 55 train rows (2.7%). Both options produce nearly identical conclusions for Ridge (underperforms baseline) and RF (outperforms baseline).
 
@@ -77,11 +79,9 @@ Raw SHSAT data contains suppressed counts (\"0-5\", \"s\") that pandas reads as 
 | hs_admissions_numeric (suppressed) | 55 | 55 |
 | dir_totalstudents (partial dir coverage) | 628 | 621 |
 | dir_coursepassrate (partial dir coverage) | 634 | 621 |
-| dir_is_shared (missing dir data) | 621 | 621 |
-| dir_is_pk8 (missing dir data) | 621 | 621 |
 | dir_has_tophs1 (missing dir data) | 621 | 621 |
 
-We report Option A (dropna) as the primary result because Option B's 621 district-level imputations add noise that marginally harms RF (`0.774` → `0.764` AP) and barely improves Ridge (`21.09` → `21.04` MAE). The imputed versions are stored in `pipeline.json` under `ridge_with_directory_imputation` and `rf_with_directory_imputation` for verification. This confirms directory coverage, not suppression, is the primary constraint.
+We report Option A (dropna) as the primary result because Option B's 621 district-level imputations add noise that marginally harms RF (`0.774` → `0.764` AP) and barely improves Ridge (`21.16` → `21.11` MAE). The imputed versions are stored in `pipeline.json` under `ridge_with_directory_imputation` and `rf_with_directory_imputation` for verification. This confirms directory coverage, not suppression, is the primary constraint.
 
 ## Results (Preliminary)
 

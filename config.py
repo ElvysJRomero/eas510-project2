@@ -82,19 +82,17 @@ DEVELOPER_FILE_MAP: dict[int, str] = DEVELOPER_FILE_MAP
 # Comparison model configurations
 # ---------------------------------------------------------------------------
 
-#: Ridge comparison (T1 regression): 6 directory features + admissions numeric.
+#: Ridge comparison (T1 regression): 4 directory features + admissions numeric.
 #: ridge_features: ['hs_admissions_numeric', 'dir_totalstudents',
-#:   'dir_coursepassrate', 'dir_is_shared', 'dir_is_pk8', 'dir_has_tophs1']
-#: alpha: 1.0 (default Ridge regularization; outperformed single-feature baseline
-#:   — 21.09 MAE vs 17.39 MAE — useful noise analysis)
+#:   'dir_coursepassrate', 'dir_has_tophs1']
+#: alpha: 1.0 (default Ridge regularization; outperformed by single-feature baseline
+#:   — 21.16 MAE vs 17.39 MAE — useful noise analysis)
 T1_RIDGE_COMPARISON: dict = {
     "method": "ridge_regression",
     "feature_vector": [
         "hs_admissions_numeric",
         "dir_totalstudents",
         "dir_coursepassrate",
-        "dir_is_shared",
-        "dir_is_pk8",
         "dir_has_tophs1",
     ],
     "hyperparameters": {"alpha": 1.0},
