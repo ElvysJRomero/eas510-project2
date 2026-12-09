@@ -118,6 +118,24 @@ T2_RF_COMPARISON: dict = {
     "metrics": "Average Precision / positive_prevalence",
 }
 
+#: GradientBoosting comparison (T2 classification): 5 features + admissions numeric.
+#: GB tuned (grid-searched): n=200, depth=5, lr=0.2, subsample=0.7 -> AP 0.7573
+#: GB baseline (task defaults): n=100, depth=3, lr=0.1 -> AP 0.7048
+T2_GB_COMPARISON: dict = {
+    "method": "gradient_boosting_classifier",
+    "feature_vector": [
+        "hs_admissions_numeric",
+        "dir_totalstudents",
+        "dir_coursepassrate",
+        "dir_district",
+        "dir_gradespan",
+    ],
+    "baseline_hyperparameters": {"n_estimators": 100, "max_depth": 3, "learning_rate": 0.1, "random_state": 42},
+    "tuned_hyperparameters": {"n_estimators": 200, "max_depth": 5, "learning_rate": 0.2, "subsample": 0.7, "random_state": 42},
+    "target": "T2",
+    "metrics": "Average Precision / positive_prevalence",
+}
+
 #: Cross-validation settings used for comparison model evaluation.
 CV_SETTINGS: dict = {
     "folds": 5,

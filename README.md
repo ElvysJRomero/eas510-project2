@@ -57,9 +57,12 @@ Beyond the single-feature baselines, directory/institutional features (district,
 | T1 Baseline (Linear) | Participation | 1 (hs_admissions_raw) | MAE | **17.39** | 550 |
 | Ridge (T1) | Participation | 4 (directory features + admissions) | MAE | 21.16 | 403 |
 | T2 Baseline (Logistic) | High-offer | 1 (hs_admissions_raw) | AP | **0.627** | 653 |
+| Logistic (T2) | High-offer | 5 (directory features + admissions) | AP | 0.7398 | 459 |
+| GradientBoosting (T2) | High-offer | 5 (directory features + admissions) | AP | 0.7048 | 459 |
+| GradientBoosting T2 (tuned) | High-offer | 5 (directory features + admissions) | AP | 0.7573 | 459 |
 | Random Forest (T2) | High-offer | 5 (directory features + admissions) | AP | 0.7629 | 459 |
 
-Notable: Ridge with 4 directory features performs *worse* than the single-feature T1 baseline (directory features add noise for T1). Random Forest with 5 directory features performs *better* than the T2 baseline (0.7629 vs 0.627), suggesting non-linear models benefit from directory features for T2. The 5-feature RF (which encodes `gradespan` as a 25-level categorical) outperforms the 6-feature version (which replaced `gradespan` with `has_tophs1`/`has_tophs2` binary flags), indicating the full grade-span string carries more information than two binary flags.
+Notable: Ridge with 4 directory features performs *worse* than the single-feature T1 baseline (directory features add noise for T1). For T2, gradient boosting with default task parameters (n=100, depth=3, lr=0.1) scores 0.7048; with grid-searched tuning (n=200, depth=5, lr=0.2, subsample=0.7) it improves to 0.7573 — competitive with but not beating Random Forest (0.7629), suggesting directory features are useful for T2 regardless of tree ensemble type. Random Forest maintains a small edge, likely from averaging many trees vs sequential boosting.
 
 ## Suppression Handling
 

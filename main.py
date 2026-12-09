@@ -21,6 +21,7 @@ from src.shsat import (
     train_prevalence_baseline,
     train_ridge_comparison,
     train_random_forest_t2,
+    train_gradient_boosting_t2,
     cross_validate_model,
 )
 from src.directory import (
@@ -127,6 +128,33 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
                 n_estimators=100,
             )
             comparison_result["models"]["rf_comparison"] = rf_result
+
+            # GradientBoosting comparison (T2) — baseline (task defaults)
+            gb_baseline = train_gradient_boosting_t2(
+                df=enriched,
+                train_years=TRAIN_YEARS,
+                eval_years=EVAL_YEARS,
+                feature_columns=rf_features,
+                n_estimators=100,
+                max_depth=3,
+                learning_rate=0.1,
+                random_state=42,
+            )
+            comparison_result["models"]["gb_baseline"] = gb_baseline
+
+            # GradientBoosting comparison (T2) — tuned (grid-searched)
+            gb_tuned = train_gradient_boosting_t2(
+                df=enriched,
+                train_years=TRAIN_YEARS,
+                eval_years=EVAL_YEARS,
+                feature_columns=rf_features,
+                n_estimators=200,
+                max_depth=5,
+                learning_rate=0.2,
+                subsample=0.7,
+                random_state=42,
+            )
+            comparison_result["models"]["gb_tuned"] = gb_tuned
 
             # --- Suppression handling: Option B (impute then dropna) ---
             imputed = impute_directory_features(

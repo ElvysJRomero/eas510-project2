@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression, Ridge, LogisticRegression
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingRegressor
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, GradientBoostingRegressor
 from sklearn.model_selection import cross_validate, KFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -525,6 +525,103 @@ def train_random_forest_t2(
             "train_years": train_years,
             "eval_years": eval_years,
             "features": feature_columns,
+        },
+    }
+
+
+def train_gradient_boosting_t2(
+    df: pd.DataFrame,
+    train_years: list[int],
+    eval_years: list[int],
+    feature_columns: list[str],
+    n_estimators: int = 100,
+    max_depth: int = 3,
+    learning_rate: float = 0.1,
+    subsample: float = 1.0,
+    random_state: int = 42,
+) -> dict:
+    """Evaluate a GradientBoosting comparison model for T2 (high-offer).
+
+    Uses multiple directory/institutional features with optional hyperparameter
+    tuning.  Returns average precision and positive prevalence on the
+    evaluation split.
+
+    Parameters
+    ----------
+    df : Full dataframe with T2 column already constructed.
+    train_years : Years used for training.
+    eval_years : Years used for evaluation.
+    feature_columns : List of feature column names to use.
+    n_estimators : Number of boosting stages.
+    max_depth : Maximum tree depth.
+    learning_rate : Learning rate (shrinkage).
+    subsample : Subsample ratio for stochastic GB.
+    random_state : Random seed for reproducibility.
+
+    Returns
+    -------
+    dict with keys: baseline, target, metrics, t2_prevalence,
+                    row_counts, evaluation_conditions
+    """
+    splits = split_data_by_year(df, train_years, eval_years)
+    train = splits["train"]
+    eval_df = splits["eval"]
+
+    t2_prevalence = float(train["T2"].mean())
+
+    train_valid = train.dropna(subset=["T2"] + feature_columns).copy()
+    eval_valid = eval_df.dropna(subset=["T2"] + feature_columns).copy()
+
+    if len(train_valid) == 0 or len(eval_valid) == 0:
+        return {
+            "baseline": "gradient_boosting_empty",
+            "target": "T2",
+            "metrics": {"ap": float("nan"), "positive_prevalence": float("nan")},
+            "t2_prevalence": t2_prevalence,
+            "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "eval_years": eval_years,
+                "features": feature_columns,
+                "hyperparameters": {"n_estimators": n_estimators, "max_depth": max_depth, "learning_rate": learning_rate, "subsample": subsample, "random_state": random_state},
+            },
+        }
+
+    string_columns = [c for c in feature_columns if train_valid[c].dtype == "object"]
+    train_enc = pd.get_dummies(train_valid[feature_columns], columns=string_columns, drop_first=True)
+    eval_enc = pd.get_dummies(eval_valid[feature_columns], columns=string_columns, drop_first=True)
+
+    for c in train_enc.columns:
+        if c not in eval_enc.columns:
+            eval_enc[c] = 0
+    eval_enc = eval_enc[train_enc.columns]
+
+    gb_clf = GradientBoostingClassifier(
+        n_estimators=n_estimators,
+        max_depth=max_depth,
+        learning_rate=learning_rate,
+        subsample=subsample,
+        random_state=random_state,
+    )
+    gb_clf.fit(train_enc.values, train_valid["T2"])
+    t2_probs = gb_clf.predict_proba(eval_enc.values)[:, 1]
+
+    t2_values = eval_valid["T2"].values.astype(float)
+
+    ap = float(average_precision_score(t2_values, t2_probs))
+    pos_prevalence = float(np.mean(t2_probs))
+
+    return {
+        "baseline": f"gradient_boosting_n{n_estimators}_d{max_depth}_lr{learning_rate}",
+        "target": "T2",
+        "metrics": {"ap": ap, "positive_prevalence": pos_prevalence},
+        "t2_prevalence": t2_prevalence,
+        "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+        "evaluation_conditions": {
+            "train_years": train_years,
+            "eval_years": eval_years,
+            "features": feature_columns,
+            "hyperparameters": {"n_estimators": n_estimators, "max_depth": max_depth, "learning_rate": learning_rate, "subsample": subsample, "random_state": random_state},
         },
     }
 
