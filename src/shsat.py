@@ -13,6 +13,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, average_precision_score
 from sklearn.impute import SimpleImputer
+from sklearn.inspection import permutation_importance
 
 
 FEEDER_SHEET = "Public Sending Offers_SUPP"
@@ -440,6 +441,190 @@ def train_ridge_comparison(
             "train_years": train_years,
             "eval_years": eval_years,
             "features": feature_columns,
+        },
+    }
+
+
+def aggregate_importances(
+    encoded_columns: list[str],
+    feature_columns: list[str],
+    importances: np.ndarray,
+) -> dict[str, float]:
+    """Aggregate per-dummy-column importances back to base feature level.
+
+    When ``get_dummies`` is applied to categorical features, each category
+    gets its own column (e.g. ``dir_district_15``, ``dir_gradespan_6-8``).
+    This function sums importances for all columns whose prefix (everything
+    before the last underscore) maps to one of the base feature columns,
+    preserving the original numeric columns as-is.
+
+    Parameters
+    ----------
+    encoded_columns : Column names produced by ``get_dummies``.
+    feature_columns : Original base feature column names (e.g. ``['hs_admissions_numeric', 'dir_district']``).
+    importances : Array of importance values, one per encoded column.
+
+    Returns
+    -------
+    dict mapping base feature name to aggregated importance score.
+    """
+    result: dict[str, float] = {c: 0.0 for c in feature_columns}
+
+    for col, imp in zip(encoded_columns, importances):
+        # Numeric columns pass through unchanged
+        if col in feature_columns:
+            result[col] += imp
+        else:
+            # Find which base feature this dummy column came from
+            # by stripping the lowest-level suffix added by get_dummies
+            parts = col.split("_")
+            for base_feature in feature_columns:
+                if col.startswith(base_feature + "_"):
+                    remainder = col[len(base_feature):]
+                    # The remainder is something like "_6-8" or "_15"
+                    # Sum into the base feature
+                    result[base_feature] = result.get(base_feature, 0.0) + float(imp)
+                    break
+    return result
+
+
+def analyze_feature_importance(
+    df: pd.DataFrame,
+    train_years: list[int],
+    eval_years: list[int],
+    feature_columns: list[str],
+    n_estimators: int = 100,
+    n_repeats: int = 10,
+) -> dict:
+    """Analyze feature importance for the T2 Random Forest model.
+
+    Trains a RandomForestClassifier, computes both tree-based and permutation
+    importances, **aggregates them by base feature** (so there is one score
+    per original feature rather than one per dummy column), creates a bar
+    chart saved to ``results/full/feature-importance.png``, and returns
+    structured results for reporting.
+
+    Parameters
+    ----------
+    df : Full dataframe with T2 column already constructed.
+    train_years : Years used for training.
+    eval_years : Years used for evaluation.
+    feature_columns : List of base feature column names.
+    n_estimators : Number of trees for the RF model.
+    n_repeats : Number of permutation repetitions for permutation importance.
+
+    Returns
+    -------
+    dict with keys: feature_importance, permutation_importance, chart_path,
+                    evaluation_conditions
+    """
+    splits = split_data_by_year(df, train_years, eval_years)
+    train = splits["train"]
+    eval_df = splits["eval"]
+
+    train_valid = train.dropna(subset=["T2"] + feature_columns).copy()
+    eval_valid = eval_df.dropna(subset=["T2"] + feature_columns).copy()
+
+    if len(train_valid) == 0 or len(eval_valid) == 0:
+        return {
+            "feature_importance": {},
+            "permutation_importance": {},
+            "chart_path": None,
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "eval_years": eval_years,
+                "features": feature_columns,
+                "note": "empty dataset — no importance analysis possible",
+            },
+        }
+
+    string_columns = [c for c in feature_columns if train_valid[c].dtype == "object"]
+    train_enc = pd.get_dummies(train_valid[feature_columns], columns=string_columns, drop_first=True)
+    eval_enc = pd.get_dummies(eval_valid[feature_columns], columns=string_columns, drop_first=True)
+
+    for c in train_enc.columns:
+        if c not in eval_enc.columns:
+            eval_enc[c] = 0
+    eval_enc = eval_enc[train_enc.columns]
+
+    rf_clf = RandomForestClassifier(n_estimators=n_estimators, random_state=42, n_jobs=-1)
+    rf_clf.fit(train_enc.values, train_valid["T2"])
+
+    # --- Tree-based importances ---
+    tree_raw = dict(zip(train_enc.columns, rf_clf.feature_importances_))
+    tree_aggregated = aggregate_importances(
+        encoded_columns=train_enc.columns.tolist(),
+        feature_columns=feature_columns,
+        importances=rf_clf.feature_importances_,
+    )
+
+    # --- Permutation importance ---
+    perm_result = permutation_importance(
+        rf_clf,
+        eval_enc.values,
+        eval_valid["T2"].values,
+        n_repeats=n_repeats,
+        random_state=42,
+        n_jobs=-1,
+    )
+    perm_raw = dict(zip(train_enc.columns, perm_result.importances_mean))
+    perm_aggregated = aggregate_importances(
+        encoded_columns=train_enc.columns.tolist(),
+        feature_columns=feature_columns,
+        importances=perm_result.importances_mean,
+    )
+
+    # --- Build chart data and save chart ---
+    import matplotlib
+    matplotlib.use("Agg")  # non-interactive backend
+    import matplotlib.pyplot as plt
+
+    sorted_features = sorted(tree_aggregated.keys(), key=lambda k: -tree_aggregated[k])
+
+    tree_scores = [tree_aggregated[f] for f in sorted_features]
+    perm_scores = [perm_aggregated[f] for f in sorted_features]
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    x = range(len(sorted_features))
+
+    bar_width = 0.3
+    ax.bar(
+        [i - bar_width / 2 for i in x],
+        tree_scores,
+        width=bar_width,
+        label="Tree-based (aggregate)",
+        color="#4c72b0",
+    )
+    ax.bar(
+        [i + bar_width / 2 for i in x],
+        perm_scores,
+        width=bar_width,
+        label="Permutation (aggregate)",
+        color="#dd4444",
+    )
+
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(sorted_features, rotation=45, ha="right", fontsize=10)
+    ax.set_ylabel("Importance")
+    ax.set_title("Feature Importance — T2 Random Forest (5 features)")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+
+    chart_path = Path("results/full/feature-importance.png")
+    chart_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(str(chart_path), bbox_inches="tight", dpi=150)
+    plt.close(fig)
+
+    return {
+        "feature_importance": tree_aggregated,
+        "permutation_importance": perm_aggregated,
+        "chart_path": str(chart_path),
+        "evaluation_conditions": {
+            "train_years": train_years,
+            "eval_years": eval_years,
+            "features": feature_columns,
+            "n_estimators": n_estimators,
+            "n_repeats": n_repeats,
         },
     }
 

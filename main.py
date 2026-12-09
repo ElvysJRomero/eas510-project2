@@ -23,6 +23,7 @@ from src.shsat import (
     train_random_forest_t2,
     train_gradient_boosting_t2,
     cross_validate_model,
+    analyze_feature_importance,
 )
 from src.directory import (
     load_all_directory_workbooks,
@@ -128,6 +129,17 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
                 n_estimators=100,
             )
             comparison_result["models"]["rf_comparison"] = rf_result
+
+            # Feature Importance Analysis (Commit 6): aggregate tree + permutation importances by base feature
+            importance_result = analyze_feature_importance(
+                df=enriched,
+                train_years=TRAIN_YEARS,
+                eval_years=EVAL_YEARS,
+                feature_columns=rf_features,
+                n_estimators=100,
+                n_repeats=10,
+            )
+            comparison_result["feature_importance"] = importance_result
 
             # GradientBoosting comparison (T2) — baseline (task defaults)
             gb_baseline = train_gradient_boosting_t2(
