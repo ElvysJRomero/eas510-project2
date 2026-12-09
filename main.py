@@ -26,6 +26,7 @@ from src.shsat import (
 from src.directory import (
     load_all_directory_workbooks,
     extract_directory_features,
+    impute_directory_features,
 )
 
 
@@ -94,7 +95,7 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
         if not dir_df.empty:
             enriched = extract_directory_features(targets, dir_df)
 
-            # Ridge comparison (T1)
+            # Ridge comparison (T1) — Option A (dropna)
             ridge_features = [
                 "hs_admissions_numeric",
                 "dir_totalstudents",
@@ -112,7 +113,7 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
             )
             comparison_result["models"]["ridge_comparison"] = ridge_result
 
-            # Random Forest comparison (T2)
+            # Random Forest comparison (T2) — Option A (dropna)
             rf_features = [
                 "hs_admissions_numeric",
                 "dir_totalstudents",
@@ -130,20 +131,36 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
             )
             comparison_result["models"]["rf_comparison"] = rf_result
 
+            # --- Suppression handling: Option B (impute then dropna) ---
+            imputed = impute_directory_features(
+                enriched_df=enriched,
+                numeric_cols=["dir_totalstudents", "dir_coursepassrate"],
+                bool_cols=["dir_is_shared", "dir_is_pk8", "dir_has_tophs1", "dir_has_tophs2"],
+                string_cols=["dir_gradespan", "dir_district"],
+            )
+
+            # Ridge (T1) with imputation
+            ridge_result_b = train_ridge_comparison(
+                df=imputed,
+                train_years=TRAIN_YEARS,
+                eval_years=EVAL_YEARS,
+                feature_columns=ridge_features,
+                alpha=1.0,
+            )
+            comparison_result["models"]["ridge_comparison_option_b"] = ridge_result_b
+
+            # RF (T2) with imputation
+            rf_result_b = train_random_forest_t2(
+                df=imputed,
+                train_years=TRAIN_YEARS,
+                eval_years=EVAL_YEARS,
+                feature_columns=rf_features,
+                n_estimators=100,
+            )
+            comparison_result["models"]["rf_comparison_option_b"] = rf_result_b
+
             # Cross-validation: Ridge (T1)
             try:
-                cv_ridge = cross_validate_model(
-                    df=enriched,
-                    train_years=TRAIN_YEARS,
-                    eval_years=EVAL_YEARS,
-                    feature_columns=ridge_features,
-                    target_column="T1",
-                    use_classification=False,
-                    cv_folds=5,
-                    alpha=1.0,
-                    model_class=type(enriched).__class__,  # placeholder — won't be used by cv
-                )
-                # The cv function builds its own model from model_params
                 from sklearn.linear_model import Ridge
                 cv_result = cross_validate_model(
                     df=enriched,

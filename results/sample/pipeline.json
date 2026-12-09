@@ -85,6 +85,10 @@
       }
     }
   },
+  "comparison": {
+    "models": {},
+    "note": "no directory data"
+  },
   "sample_bundle": [
     {
       "school_dbn": "17K546",
@@ -747,6 +751,7 @@
       2025
     ],
     "holdout_year": 2026,
-    "random_seed": 42
+    "random_seed": 42,
+    "full_mode": false
   }
 }

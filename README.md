@@ -61,6 +61,17 @@ Beyond the single-feature baselines, directory/institutional features (district,
 
 Notable: Ridge with 6 directory features performs *worse* than the single-feature T1 baseline (directory features add noise for T1). Random Forest with 6 directory features performs *better* than the T2 baseline (0.774 vs 0.627), suggesting non-linear models benefit from directory features for T2.
 
+## Suppression Handling
+
+Raw SHSAT data contains suppressed counts (\"0-5\", \"s\") that pandas reads as strings. The pipeline converts these to NaN via `pd.to_numeric(errors=\"coerce\")` and handles missing values in two ways:
+
+| Option | Strategy | T1 Ridge (MAE / eval) | T2 RF (AP / eval) |
+|--------|----------|-----------------------|--------------------|
+| A (default) | Drop rows with any NaN feature/target | 21.09 / 403 | 0.774 / 459 |
+| B (impute) | Impute missing directory features by district median/mode before dropping | 21.04 / 409 | 0.764 / 468 |
+
+Option B recovers 11 train and 6 eval rows for Ridge, and 13 train / 9 eval for RF. Ridge with imputation slightly improves MAE (21.04 vs 21.09), while RF with imputation sees a negligible AP decrease (0.764 vs 0.774) due to increased noise in the larger training set. Both options produce nearly identical conclusions for Ridge (underperforms baseline) and RF (outperforms baseline). We report both in the final report to quantify suppression impact.
+
 ## Results (Preliminary)
 
 Using a chronological split (train: 2022–2024, eval: 2025, holdout: 2026), two baselines were evaluated on the bundled sample:
