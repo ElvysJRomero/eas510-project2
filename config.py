@@ -48,18 +48,20 @@ T2_HIGH_OFFER_THRESHOLD: int = 6
 # Baseline configurations
 # ---------------------------------------------------------------------------
 
-#: T1 baseline: mean participation rate across training years.
+#: T1 baseline: Ridge regression predicting testers_raw from hs_admissions_raw.
 T1_BASELINE: dict[str, str | float] = {
-    "method": "mean",
+    "method": "linear_regression",
     "metric": "MAE / RMSE",
-    "description": "Predict the global mean T1 score from training years for all evaluation schools.",
+    "description": "Predict the continuous numeric T1 (tester count) using Ridge regression on hs_admissions_raw.",
+    "reg_alpha": 1.0,
 }
 
-#: T2 baseline: prevalence (mean) high-offer rate across training years.
+#: T2 baseline: Ridge regression predicting offers_raw from hs_admissions_raw and testers_raw.
 T2_BASELINE: dict[str, str | float] = {
-    "method": "prevalence",
-    "metric": "AP / positive_prevalence",
-    "description": "Predict the global mean T2 score from training years for all evaluation schools.",
+    "method": "ridge_regression",
+    "metric": "MAE / RMSE",
+    "description": "Predict the continuous numeric T2 (offer count) using Ridge regression on hs_admissions_raw and testers_raw.",
+    "reg_alpha": 1.0,
 }
 
 # ---------------------------------------------------------------------------

@@ -17,34 +17,38 @@
         "name": "participation",
         "positive_threshold": 0,
         "baseline": {
-          "method": "mean",
+          "method": "linear_regression",
           "metric": "MAE / RMSE",
-          "description": "Predict the global mean T1 score from training years for all evaluation schools."
+          "description": "Predict the continuous numeric T1 (tester count) using Ridge regression on hs_admissions_raw.",
+          "reg_alpha": 1.0
         }
       },
       "T2": {
         "name": "high_offer",
         "positive_threshold": 6,
         "baseline": {
-          "method": "prevalence",
-          "metric": "AP / positive_prevalence",
-          "description": "Predict the global mean T2 score from training years for all evaluation schools."
+          "method": "ridge_regression",
+          "metric": "MAE / RMSE",
+          "description": "Predict the continuous numeric T2 (offer count) using Ridge regression on hs_admissions_raw and testers_raw.",
+          "reg_alpha": 1.0
         }
       }
     }
   },
   "metrics": {
     "T1": {
-      "baseline": "mean",
+      "baseline": "linear_regression",
       "target": "T1",
       "metrics": {
-        "mae": 0.2955662150018089,
-        "rmse": 0.3896165642163048
+        "mae": 17.387051267628227,
+        "rmse": 28.22844730303179
       },
-      "t1_mean": 0.8259368836291914,
+      "mean_tester_count": 43.93492537313433,
       "row_counts": {
         "train": 2028,
-        "eval": 676
+        "eval": 676,
+        "valid_train": 1675,
+        "valid_eval": 550
       },
       "evaluation_conditions": {
         "train_years": [
@@ -58,16 +62,18 @@
       }
     },
     "T2": {
-      "baseline": "prevalence",
+      "baseline": "logistic_regression",
       "target": "T2",
       "metrics": {
-        "ap": 0.17159763313609466,
-        "positive_prevalence": 0.1686390532544379
+        "ap": 0.6265367758811977,
+        "positive_prevalence": 0.16649320934738718
       },
       "t2_prevalence": 0.16863905325443787,
       "row_counts": {
         "train": 2028,
-        "eval": 676
+        "eval": 676,
+        "valid_train": 1973,
+        "valid_eval": 653
       },
       "evaluation_conditions": {
         "train_years": [
@@ -92,7 +98,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -105,7 +111,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -118,7 +124,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 108.0,
       "T2": 0
     },
     {
@@ -131,7 +137,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 162.0,
       "T2": 1
     },
     {
@@ -144,7 +150,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -157,7 +163,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 14.0,
       "T2": 0
     },
     {
@@ -170,7 +176,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 6.0,
       "T2": 0
     },
     {
@@ -183,7 +189,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 43.0,
       "T2": 1
     },
     {
@@ -196,7 +202,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 12.0,
       "T2": 0
     },
     {
@@ -209,7 +215,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -222,7 +228,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -235,7 +241,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 36.0,
       "T2": 0
     },
     {
@@ -248,7 +254,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 67.0,
       "T2": 0
     },
     {
@@ -261,7 +267,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 53.0,
       "T2": 0
     },
     {
@@ -274,7 +280,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 197.0,
       "T2": 1
     },
     {
@@ -287,7 +293,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 36.0,
       "T2": 0
     },
     {
@@ -300,7 +306,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 32.0,
       "T2": 1
     },
     {
@@ -313,7 +319,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 218.0,
       "T2": 1
     },
     {
@@ -326,7 +332,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 187.0,
       "T2": 1
     },
     {
@@ -339,7 +345,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -352,7 +358,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -365,7 +371,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 227.0,
       "T2": 1
     },
     {
@@ -378,7 +384,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 203.0,
       "T2": 1
     },
     {
@@ -391,7 +397,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 16.0,
       "T2": 0
     },
     {
@@ -404,7 +410,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 54.0,
       "T2": 0
     },
     {
@@ -417,7 +423,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -430,7 +436,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -443,7 +449,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 38.0,
       "T2": 0
     },
     {
@@ -456,7 +462,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 8.0,
       "T2": 0
     },
     {
@@ -469,7 +475,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 18.0,
       "T2": 0
     },
     {
@@ -482,7 +488,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 22.0,
       "T2": 0
     },
     {
@@ -495,7 +501,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 22.0,
       "T2": 0
     },
     {
@@ -508,7 +514,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 13.0,
       "T2": 0
     },
     {
@@ -521,7 +527,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -534,7 +540,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 16.0,
       "T2": 0
     },
     {
@@ -547,7 +553,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 11.0,
       "T2": 0
     },
     {
@@ -560,7 +566,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 8.0,
       "T2": 0
     },
     {
@@ -573,7 +579,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 16.0,
       "T2": 0
     },
     {
@@ -586,7 +592,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 14.0,
       "T2": 0
     },
     {
@@ -599,7 +605,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 6.0,
       "T2": 0
     },
     {
@@ -612,7 +618,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 8.0,
       "T2": 0
     },
     {
@@ -625,7 +631,7 @@
       "admissions_year": 2024,
       "source_file": "2024-shsat-discovery-overall-summary-suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 44.0,
       "T2": 0
     },
     {
@@ -638,7 +644,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 16.0,
       "T2": 0
     },
     {
@@ -651,7 +657,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 95.0,
       "T2": 1
     },
     {
@@ -664,7 +670,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 61.0,
       "T2": 0
     },
     {
@@ -677,7 +683,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 10.0,
       "T2": 0
     },
     {
@@ -690,7 +696,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -703,7 +709,7 @@
       "admissions_year": 2025,
       "source_file": "2025-shsat-discovery-overall-summary-website.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -716,7 +722,7 @@
       "admissions_year": 2023,
       "source_file": "2023-shsat-discovery-overall-summary_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 0,
+      "T1": NaN,
       "T2": 0
     },
     {
@@ -729,7 +735,7 @@
       "admissions_year": 2022,
       "source_file": "fall-2022-offers-by-sending-school_suppressed.xlsx",
       "source_sheet": "Public Sending Offers_SUPP",
-      "T1": 1,
+      "T1": 189.0,
       "T2": 1
     }
   ],

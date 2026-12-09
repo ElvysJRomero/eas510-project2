@@ -6,7 +6,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score
+from sklearn.linear_model import LinearRegression, Ridge, LogisticRegression
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error, average_precision_score
 
 
 FEEDER_SHEET = "Public Sending Offers_SUPP"
@@ -100,28 +101,26 @@ def load_all_feeder_workbooks(data_dir: str | Path) -> pd.DataFrame:
 
 
 def construct_targets(df: pd.DataFrame) -> pd.DataFrame:
-    """Construct binary T1 (participation) and T2 (high-offer) targets.
+    """Construct regression target T1 (continuous) and classification target T2 (binary).
 
-    T1 (participation): 1 if testers_raw is numeric and > 0, 0 if 0-5.
+    T1 (participation): numeric testers_raw if parseable, NaN if suppressed (0-5/s).
     T2 (high-offer): 1 if offers_raw is numeric and >= 6, 0 if 0-5.
 
-    The 2026 holdout must not be included in any preprocessing or
-    feature-engineering decisions; targets are computed identically
-    for all years so that holdout evaluation remains valid.
+    Suppressed rows are excluded from regression targets (T1) and will also be
+    excluded from regression training and evaluation. For T2, suppressed values
+    map to 0 since there are no offers. The 2026 holdout must not be included
+    in any preprocessing or feature-engineering decisions; targets are computed
+    identically for all years so that holdout evaluation remains valid.
     """
     out = df.copy()
 
-    def _testers_to_t1(val):
-        if isinstance(val, (int, float)):
-            return 1 if val > 0 else 0
-        return 0  # 0-5 suppressed
+    out["T1"] = pd.to_numeric(out["testers_raw"], errors="coerce")
 
     def _offers_to_t2(val):
         if isinstance(val, (int, float)):
             return 1 if val >= 6 else 0
         return 0  # 0-5 suppressed
 
-    out["T1"] = out["testers_raw"].apply(_testers_to_t1)
     out["T2"] = out["offers_raw"].apply(_offers_to_t2)
 
     return out.reset_index(drop=True)
@@ -201,21 +200,24 @@ def train_mean_baseline(
     train_years: list[int],
     eval_years: list[int],
 ) -> dict:
-    """Evaluate a mean baseline for T1 (participation).
+    """Evaluate a regression baseline for T1 (participation).
 
-    Computes the mean of T1 from the training folds and predicts that
-    constant value for all evaluation schools.  Returns MAE and RMSE
-    along with row counts and evaluation metadata.
+    Fits a LinearRegression model on training rows with valid (non-suppressed)
+    numeric T1 and hs_admission values, predicts continuous tester counts for
+    evaluation rows with valid values, and returns MAE/RMSE on those rows only.
+
+    Rows with suppressed (0-5/s) tester values or hs_admission values are
+    excluded from both training and evaluation.
 
     Parameters
     ----------
-    df : Full dataframe with T1 column already constructed.
+    df : Full dataframe with T1 column already constructed (continuous numeric).
     train_years : List of admission years used for training.
     eval_years : List of admission years used for evaluation.
 
     Returns
     -------
-    dict with keys: baseline, target, metrics, t1_mean,
+    dict with keys: baseline, target, metrics, mean_tester_count,
                     row_counts, evaluation_conditions
     """
     splits = split_data_by_year(df, train_years, eval_years)
@@ -223,19 +225,61 @@ def train_mean_baseline(
     eval_df = splits["eval"]
 
     t1_mean = float(train["T1"].mean())
-    t1_predictions = np.full(len(eval_df), t1_mean)
 
-    t1_values = eval_df["T1"].values.astype(float)
+    if len(train) == 0:
+        return {
+            "baseline": "constant",
+            "target": "T1",
+            "metrics": {"mae": float("nan"), "rmse": float("nan")},
+            "mean_tester_count": t1_mean,
+            "row_counts": {"train": 0, "eval": len(eval_df), "valid_train": 0, "valid_eval": 0},
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "eval_years": eval_years,
+            },
+        }
 
-    mae = float(np.mean(np.abs(t1_predictions - t1_values)))
-    rmse = float(np.sqrt(np.mean((t1_predictions - t1_values) ** 2)))
+    # Create numeric features from raw values (NaN for suppressed)
+    train_with_features = train.copy()
+    train_with_features["hs_admissions_numeric"] = pd.to_numeric(
+        train_with_features["hs_admissions_raw"], errors="coerce"
+    )
+    train_valid = train_with_features.dropna(subset=["T1", "hs_admissions_numeric"])
+
+    eval_with_features = eval_df.copy()
+    eval_with_features["hs_admissions_numeric"] = pd.to_numeric(
+        eval_with_features["hs_admissions_raw"], errors="coerce"
+    )
+    eval_valid = eval_with_features.dropna(subset=["T1", "hs_admissions_numeric"])
+
+    if len(train_valid) == 0 or len(eval_valid) == 0:
+        return {
+            "baseline": "constant",
+            "target": "T1",
+            "metrics": {"mae": float("nan"), "rmse": float("nan")},
+            "mean_tester_count": t1_mean,
+            "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "eval_years": eval_years,
+            },
+        }
+
+    mean_model = LinearRegression(fit_intercept=True)
+    mean_model.fit(train_valid[["hs_admissions_numeric"]], train_valid["T1"])
+    t1_predictions = mean_model.predict(eval_valid[["hs_admissions_numeric"]])
+
+    t1_values = eval_valid["T1"].values.astype(float)
+
+    mae = float(mean_absolute_error(t1_values, t1_predictions))
+    rmse = float(root_mean_squared_error(t1_values, t1_predictions))
 
     return {
-        "baseline": "mean",
+        "baseline": "linear_regression",
         "target": "T1",
         "metrics": {"mae": mae, "rmse": rmse},
-        "t1_mean": t1_mean,
-        "row_counts": {"train": len(train), "eval": len(eval_df)},
+        "mean_tester_count": t1_mean,
+        "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
         "evaluation_conditions": {
             "train_years": train_years,
             "eval_years": eval_years,
@@ -248,16 +292,20 @@ def train_prevalence_baseline(
     train_years: list[int],
     eval_years: list[int],
 ) -> dict:
-    """Evaluate a prevalence baseline for T2 (high-offer).
+    """Evaluate a binary classification baseline for T2 (high-offer).
 
-    Computes the prevalence of T2=1 from the training folds and
-    predicts that constant value for all evaluation schools.
-    Returns average precision and positive prevalence along with
-    row counts and evaluation metadata.
+    Fits a LogisticRegression model on training rows with valid (non-suppressed)
+    T2 labels and numeric hs_admission values, predicts class probabilities for
+    evaluation rows with valid labels and features, and returns average precision
+    and positive prevalence on those rows only.
+
+    Rows with suppressed (0-5/s) feature values are excluded from both training
+    and evaluation. For T2, suppressed offer values map to T2=0 and are included
+    in the classification target (but excluded if their feature is suppressed).
 
     Parameters
     ----------
-    df : Full dataframe with T2 column already constructed.
+    df : Full dataframe with T2 column already constructed (binary 0/1).
     train_years : List of admission years used for training.
     eval_years : List of admission years used for evaluation.
 
@@ -271,17 +319,46 @@ def train_prevalence_baseline(
     eval_df = splits["eval"]
 
     t2_prevalence = float(train["T2"].mean())
-    t2_predictions = np.full(len(eval_df), t2_prevalence)
 
-    ap = float(average_precision_score(eval_df["T2"], t2_predictions))
-    pos_prevalence = float(np.mean(t2_predictions))
+    # Create numeric feature from raw values (NaN for suppressed)
+    train_features = pd.to_numeric(train["hs_admissions_raw"], errors="coerce")
+    train_valid_mask = train_features.notna()
+    train_valid = train.loc[train_valid_mask].copy()
+    train_valid = train_valid.assign(hs_admissions_numeric=train_features[train_valid_mask].values)
+
+    eval_features = pd.to_numeric(eval_df["hs_admissions_raw"], errors="coerce")
+    eval_valid_mask = eval_features.notna()
+    eval_valid = eval_df.loc[eval_valid_mask].copy()
+    eval_valid = eval_valid.assign(hs_admissions_numeric=eval_features[eval_valid_mask].values)
+
+    if len(train_valid) == 0 or len(eval_valid) == 0:
+        return {
+            "baseline": "constant",
+            "target": "T2",
+            "metrics": {"ap": float("nan"), "positive_prevalence": float("nan")},
+            "t2_prevalence": t2_prevalence,
+            "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "eval_years": eval_years,
+            },
+        }
+
+    clf = LogisticRegression(max_iter=1000, random_state=42)
+    clf.fit(train_valid[["hs_admissions_numeric"]], train_valid["T2"])
+    t2_probs = clf.predict_proba(eval_valid[["hs_admissions_numeric"]])[:, 1]
+
+    t2_values = eval_valid["T2"].values.astype(float)
+
+    ap = float(average_precision_score(t2_values, t2_probs))
+    pos_prevalence = float(np.mean(t2_probs))
 
     return {
-        "baseline": "prevalence",
+        "baseline": "logistic_regression",
         "target": "T2",
         "metrics": {"ap": ap, "positive_prevalence": pos_prevalence},
         "t2_prevalence": t2_prevalence,
-        "row_counts": {"train": len(train), "eval": len(eval_df)},
+        "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
         "evaluation_conditions": {
             "train_years": train_years,
             "eval_years": eval_years,
