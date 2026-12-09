@@ -15,7 +15,8 @@ Tested with Python 3.12.13 on macOS 26.6.2 (arm64). Verified with NumPy 2.5.5, S
 
 ```bash
 python3 -m pip install -r requirements.txt
-python3 main.py
+python3 main.py           # sample run → results/sample/
+python3 main.py --full    # full experiment → results/full/
 ```
 
 The sample run requires no manual downloads, network access, credentials, or GPU. It completes within 5 minutes on CPU-only Linux with 8 GB RAM.
@@ -24,8 +25,10 @@ The sample run requires no manual downloads, network access, credentials, or GPU
 
 After running `python main.py`, two files appear under `results/sample/`:
 
-- `pipeline.json` — baseline metrics, configuration, and row counts. T1 baseline: MAE ≈ 0.30 (±0.05), RMSE ≈ 0.39 (±0.05). T2 baseline: AP ≈ 0.17 (±0.02), positive prevalence ≈ 0.17. Train: 2,028 school-year rows (2022–2024); eval: 676 rows (2025).
+- `pipeline.json` — baseline metrics, configuration, and row counts. Sample baselines: T1 MAE ≈ 0.30 (±0.05), RMSE ≈ 0.39 (±0.05). T2 baseline: AP ≈ 0.17 (±0.02), positive prevalence ≈ 0.17. Train: 2,028 school-year rows (2022–2024); eval: 676 rows (2025).
 - `sample_bundle.json` — stratified sample (≈12 per year, 2022–2025) retaining source-year metadata, suppression tokens, and target labels.
+
+After running `python main.py --full`, outputs appear under `results/full/` with the same structure but using the full dataset: T1 MAE ≈ 17.39 (±5), RMSE ≈ 28.23 (±5), T2 AP ≈ 0.627 (±0.03), positive prevalence ≈ 0.166 (±0.01), valid train: 1,675 rows (2022–2024), eval: 550 rows (2025).
 
 ## Resources and Data
 
@@ -37,13 +40,26 @@ Expected runtime: approximately 1–2 minutes for the sample run. Peak memory: u
 
 ## Full Experiment
 
-When the full dataset is placed under `data/raw/shsat/`, `python3 main.py` automatically reads from there instead of the sample. To run with explicit full data, place the downloaded Excel workbooks in `data/raw/shsat/` and run:
+When the full dataset is placed under `data/raw/shsat/`, run the pipeline with the `--full` flag:
 
 ```bash
-python3 main.py
+python3 main.py --full
 ```
 
 Full-experiment outputs (when they differ from sample) are saved under `results/full/`. The configuration and evaluation procedure are identical; only the training data extent differs.
+
+## Comparison Models
+
+Beyond the single-feature baselines, directory/institutional features (district, totalstudents, coursepassrate, sharedbuilding, gradespan, has_tophs1/2, is_shared, is_pk8) are extracted via `src/directory.py` and joined by DBN + nearest directory year.
+
+| Model | Target | Features | Metric | Value | Valid Eval |
+|-------|--------|----------|--------|-------|------------|
+| T1 Baseline (Linear) | Participation | 1 (hs_admissions_raw) | MAE | **17.39** | 550 |
+| Ridge (T1) | Participation | 6 (directory features + admissions) | MAE | 21.09 | 403 |
+| T2 Baseline (Logistic) | High-offer | 1 (hs_admissions_raw) | AP | **0.627** | 653 |
+| Random Forest (T2) | High-offer | 6 (directory features + admissions) | AP | **0.774** | 459 |
+
+Notable: Ridge with 6 directory features performs *worse* than the single-feature T1 baseline (directory features add noise for T1). Random Forest with 6 directory features performs *better* than the T2 baseline (0.774 vs 0.627), suggesting non-linear models benefit from directory features for T2.
 
 ## Results (Preliminary)
 
