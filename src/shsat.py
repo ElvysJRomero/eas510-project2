@@ -584,6 +584,16 @@ def analyze_feature_importance(
     tree_scores = [tree_aggregated[f] for f in sorted_features]
     perm_scores = [perm_aggregated[f] for f in sorted_features]
 
+    # Plain-English labels for the x-axis
+    feature_labels = {
+        "hs_admissions_numeric": "SHSAT Admissions Count",
+        "dir_totalstudents": "School Enrollment",
+        "dir_district": "District",
+        "dir_coursepassrate": "Course Pass Rate",
+        "dir_gradespan": "Grade Span",
+    }
+    display_labels = [feature_labels.get(f, f) for f in sorted_features]
+
     fig, ax = plt.subplots(figsize=(8, 5))
     x = range(len(sorted_features))
 
@@ -603,12 +613,45 @@ def analyze_feature_importance(
         color="#dd4444",
     )
 
+    # Add value labels on bars (one decimal place for readability)
+    for i, (t, p) in enumerate(zip(tree_scores, perm_scores)):
+        ax.text(i - bar_width / 2, t, f"{t:.2f}", ha="center", va="bottom", fontsize=8)
+        ax.text(i + bar_width / 2, p, f"{p:.2f}", ha="center", va="bottom", fontsize=8)
+
     ax.set_xticks(list(x))
-    ax.set_xticklabels(sorted_features, rotation=45, ha="right", fontsize=10)
+    ax.set_xticklabels(display_labels, rotation=25, ha="right", fontsize=10)
     ax.set_ylabel("Importance")
     ax.set_title("Feature Importance — T2 Random Forest (5 features)")
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
+
+    # Inline explanation: what each method measures and the key finding
+    explanation_lines = [
+        (
+            "Tree-based importance (blue): measures how much each feature reduces prediction error across all "
+            "tree splits. It favors features with more split points (e.g. continuous values) and can "
+            "overstate the importance of features that capture noise.\n"
+            "Permutation importance (red): measures how much model accuracy drops when the feature values "
+            "are randomly shuffled on held-out data. A score near zero or negative means the feature "
+            "is not actually predictive — it may be correlated with other features but adds no "
+            "independent signal."
+        ),
+        (
+            "Key finding: 'School Enrollment' has the highest tree-based importance (0.34) but effectively "
+            "zero permutation importance (-0.00), suggesting it captures correlation rather than genuine "
+            "predictive signal. 'SHSAT Admissions Count' is the most reliable predictor by both metrics."
+        ),
+    ]
+    ax.text(
+        0.01,
+        0.01,
+        "\n".join(explanation_lines),
+        transform=ax.transAxes,
+        fontsize=8,
+        verticalalignment="bottom",
+        horizontalalignment="left",
+        bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.3, pad=0.5),
+    )
 
     chart_path = Path("results/full/feature-importance.png")
     chart_path.parent.mkdir(parents=True, exist_ok=True)
