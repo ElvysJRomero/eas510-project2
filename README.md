@@ -64,6 +64,14 @@ Beyond the single-feature baselines, directory/institutional features (district,
 
 Notable: Ridge with 4 directory features performs *worse* than the single-feature T1 baseline (directory features add noise for T1). For T2, gradient boosting with default task parameters (n=100, depth=3, lr=0.1) scores 0.7048; with grid-searched tuning (n=200, depth=5, lr=0.2, subsample=0.7) it improves to 0.7573 — competitive with but not beating Random Forest (0.7629), suggesting directory features are useful for T2 regardless of tree ensemble type. Random Forest maintains a small edge, likely from averaging many trees vs sequential boosting.
 
+## Feature Importance
+
+The Random Forest (5 features) was analyzed for feature importance using both tree-based splitting gain and permutation importance (10 repetitions). The chart below shows both aggregated to the 5 base feature level:
+
+![Feature Importance — T2 Random Forest](results/full/feature-importance.png)
+
+`dir_totalstudents` ranks highest by tree-based importance (0.345) but scores ~0 by permutation (-0.0002), indicating it captures correlation with other features rather than genuine predictive signal. `hs_admissions_numeric` is the most *truly predictive* feature by both metrics; `dir_district` (0.048 permutation) is the strongest directory feature that genuinely helps predict high-offer status. The remaining directory features (`dir_coursepassrate`, `dir_gradespan`) contribute weakly but consistently.
+
 ## Suppression Handling
 
 Raw SHSAT data contains suppressed counts (\"0-5\", \"s\") that pandas reads as strings. The pipeline converts these to NaN via `pd.to_numeric(errors=\"coerce\")` and handles missing values in two ways:
