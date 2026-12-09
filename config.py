@@ -100,10 +100,10 @@ T1_RIDGE_COMPARISON: dict = {
     "metrics": "MAE / RMSE",
 }
 
-#: Random Forest comparison (T2 classification): 6 directory features + admissions numeric.
+#: Random Forest comparison (T2 classification): 5 features + admissions numeric.
 #: rf_features: ['hs_admissions_numeric', 'dir_totalstudents',
-#:   'dir_coursepassrate', 'dir_district', 'dir_has_tophs1', 'dir_has_tophs2']
-#: n_estimators: 100; outperforms T2 baseline (0.774 vs 0.627 AP)
+#:   'dir_coursepassrate', 'dir_district', 'dir_gradespan']
+#: n_estimators: 100; outperforms T2 baseline (0.7629 vs 0.627 AP)
 T2_RF_COMPARISON: dict = {
     "method": "random_forest_classifier",
     "feature_vector": [
@@ -111,8 +111,7 @@ T2_RF_COMPARISON: dict = {
         "dir_totalstudents",
         "dir_coursepassrate",
         "dir_district",
-        "dir_has_tophs1",
-        "dir_has_tophs2",
+        "dir_gradespan",
     ],
     "hyperparameters": {"n_estimators": 100, "random_state": 42},
     "target": "T2",

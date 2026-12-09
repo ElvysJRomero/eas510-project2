@@ -497,8 +497,18 @@ def train_random_forest_t2(
         random_state=42,
         n_jobs=-1,
     )
-    rf_clf.fit(train_valid[feature_columns], train_valid["T2"])
-    t2_probs = rf_clf.predict_proba(eval_valid[feature_columns])[:, 1]
+
+    string_columns = [c for c in feature_columns if train_valid[c].dtype == "object"]
+    train_enc = pd.get_dummies(train_valid[feature_columns], columns=string_columns, drop_first=True)
+    eval_enc = pd.get_dummies(eval_valid[feature_columns], columns=string_columns, drop_first=True)
+
+    for c in train_enc.columns:
+        if c not in eval_enc.columns:
+            eval_enc[c] = 0
+    eval_enc = eval_enc[train_enc.columns]
+
+    rf_clf.fit(train_enc.values, train_valid["T2"])
+    t2_probs = rf_clf.predict_proba(eval_enc.values)[:, 1]
 
     t2_values = eval_valid["T2"].values.astype(float)
 

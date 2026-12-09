@@ -117,8 +117,7 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
                 "dir_totalstudents",
                 "dir_coursepassrate",
                 "dir_district",
-                "dir_has_tophs1",
-                "dir_has_tophs2",
+                "dir_gradespan",
             ]
             rf_result = train_random_forest_t2(
                 df=enriched,

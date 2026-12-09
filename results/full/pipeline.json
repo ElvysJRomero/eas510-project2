@@ -54,8 +54,7 @@
           "dir_totalstudents",
           "dir_coursepassrate",
           "dir_district",
-          "dir_has_tophs1",
-          "dir_has_tophs2"
+          "dir_gradespan"
         ],
         "hyperparameters": {
           "n_estimators": 100,
@@ -169,8 +168,8 @@
         "baseline": "random_forest_100trees",
         "target": "T2",
         "metrics": {
-          "ap": 0.7741672163431209,
-          "positive_prevalence": 0.29541575889615107
+          "ap": 0.7628443181512256,
+          "positive_prevalence": 0.28479484386347126
         },
         "t2_prevalence": 0.16863905325443787,
         "row_counts": {
@@ -193,8 +192,7 @@
             "dir_totalstudents",
             "dir_coursepassrate",
             "dir_district",
-            "dir_has_tophs1",
-            "dir_has_tophs2"
+            "dir_gradespan"
           ]
         }
       },
@@ -233,8 +231,8 @@
         "baseline": "random_forest_100trees",
         "target": "T2",
         "metrics": {
-          "ap": 0.7635132826300888,
-          "positive_prevalence": 0.2957102157102157
+          "ap": 0.7627689055923849,
+          "positive_prevalence": 0.26701307488807485
         },
         "t2_prevalence": 0.16863905325443787,
         "row_counts": {
@@ -257,8 +255,7 @@
             "dir_totalstudents",
             "dir_coursepassrate",
             "dir_district",
-            "dir_has_tophs1",
-            "dir_has_tophs2"
+            "dir_gradespan"
           ]
         }
       }
