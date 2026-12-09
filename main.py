@@ -139,25 +139,25 @@ def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
                 string_cols=["dir_gradespan", "dir_district"],
             )
 
-            # Ridge (T1) with imputation
-            ridge_result_b = train_ridge_comparison(
+            # Ridge (T1) with directory imputation
+            ridge_imputed = train_ridge_comparison(
                 df=imputed,
                 train_years=TRAIN_YEARS,
                 eval_years=EVAL_YEARS,
                 feature_columns=ridge_features,
                 alpha=1.0,
             )
-            comparison_result["models"]["ridge_comparison_option_b"] = ridge_result_b
+            comparison_result["models"]["ridge_with_directory_imputation"] = ridge_imputed
 
-            # RF (T2) with imputation
-            rf_result_b = train_random_forest_t2(
+            # RF (T2) with directory imputation
+            rf_imputed = train_random_forest_t2(
                 df=imputed,
                 train_years=TRAIN_YEARS,
                 eval_years=EVAL_YEARS,
                 feature_columns=rf_features,
                 n_estimators=100,
             )
-            comparison_result["models"]["rf_comparison_option_b"] = rf_result_b
+            comparison_result["models"]["rf_with_directory_imputation"] = rf_imputed
 
             # Cross-validation: Ridge (T1)
             try:

@@ -81,7 +81,7 @@ Raw SHSAT data contains suppressed counts (\"0-5\", \"s\") that pandas reads as 
 | dir_is_pk8 (missing dir data) | 621 | 621 |
 | dir_has_tophs1 (missing dir data) | 621 | 621 |
 
-We report Option A (dropna) as the primary result because Option B's 621 district-level imputations add noise that marginally harms RF (0.774 → 0.764 AP) and barely improves Ridge (21.09 → 21.04 MAE). Option B serves as a stress test confirming that directory gap imputation has limited impact — directory coverage, not suppression, is the primary constraint.
+We report Option A (dropna) as the primary result because Option B's 621 district-level imputations add noise that marginally harms RF (`0.774` → `0.764` AP) and barely improves Ridge (`21.09` → `21.04` MAE). The imputed versions are stored in `pipeline.json` under `ridge_with_directory_imputation` and `rf_with_directory_imputation` for verification. This confirms directory coverage, not suppression, is the primary constraint.
 
 ## Results (Preliminary)
 
