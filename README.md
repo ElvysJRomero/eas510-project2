@@ -126,9 +126,9 @@ The full pipeline now includes a chronological holdout evaluation on 2026 data (
 |-------|--------|----------|--------|-------|------------|
 | Ridge T1 (dropna) | Participation | 4 (admissions + 3 directory) | MAE | 21.88 | 395 |
 | Ridge T1 (imputed) | Participation | 4 (admissions + 3 directory) | MAE | 21.61 | 405 |
-| Random Forest T2 (dropna) | High-offer | 5 (admissions + 4 directory) | AP | **0.723** | 452 |
-| Random Forest T2 (imputed) | High-offer | 5 (admissions + 4 directory) | AP | 0.716 | 465 |
 | GradientBoosting T2 (baseline) | High-offer | 5 (admissions + 4 directory) | AP | 0.707 | 452 |
-| GradientBoosting T2 (tuned) | High-offer | 5 (admissions + 4 directory) | AP | 0.724 | 452 |
+| GradientBoosting T2 (tuned) | High-offer | 5 (admissions + 4 directory) | AP | **0.724** | 452 |
+| Random Forest T2 (dropna) | High-offer | 5 (admissions + 4 directory) | AP | 0.723 | 452 |
+| Random Forest T2 (imputed) | High-offer | 5 (admissions + 4 directory) | AP | 0.716 | 465 |
 
-Holdout results mirror 2025 patterns: Random Forest remains strongest on T2 (AP 0.723), Ridge on T1 underperforms the single-feature baseline (MAE 21.88 vs 17.39), and directory features genuinely help T2 (hs_admissions_numeric dominates by permutation importance, dir_totalstudents inflates tree-based scores but scores zero by permutation). Holdout eval rows (395–465) reflect directory coverage gaps: ~30% of 2026 schools lack matching directory records, reducing valid features. The holdout chart (`holdout-prediction.png`) plots predicted vs actual T1 counts with a reference line.
+Holdout results diverge from 2025 in one respect: GradientBoosting (tuned) (AP 0.724) now edges out Random Forest (AP 0.723), though the difference is negligible (0.001). On both years, directory features genuinely help T2 (hs_admissions_numeric dominates by permutation importance, dir_totalstudents inflates tree-based scores but scores zero by permutation). Holdout eval rows (395–465) reflect directory coverage gaps: ~30% of 2026 schools lack matching directory records, reducing valid features. The holdout chart (`holdout-prediction.png`) plots predicted vs actual T1 counts with a reference line.
