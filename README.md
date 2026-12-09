@@ -28,7 +28,15 @@ After running `python main.py`, two files appear under `results/sample/`:
 - `pipeline.json` — baseline metrics, configuration, and row counts. Sample baselines: T1 MAE ≈ 0.30 (±0.05), RMSE ≈ 0.39 (±0.05). T2 baseline: AP ≈ 0.17 (±0.02), positive prevalence ≈ 0.17. Train: 2,028 school-year rows (2022–2024); eval: 676 rows (2025).
 - `sample_bundle.json` — stratified sample (≈12 per year, 2022–2025) retaining source-year metadata, suppression tokens, and target labels.
 
-After running `python main.py --full`, outputs appear under `results/full/` with the same structure but using the full dataset: T1 MAE ≈ 17.39 (±5), RMSE ≈ 28.23 (±5), T2 AP ≈ 0.627 (±0.03), positive prevalence ≈ 0.166 (±0.01), valid train: 1,675 rows (2022–2024), eval: 550 rows (2025).
+After running `python main.py --full`, outputs appear under `results/full/` with the same structure but using the full dataset. Full output files:
+
+- `pipeline.json` — baseline metrics, configuration, and row counts (2022–2024 training data, 2025 eval).
+- `sample_bundle.json` — stratified sample (≈12 per year, 2022–2025) retaining source-year metadata, suppression tokens, and target labels.
+- `holdout-metrics.json` — 2026 holdout evaluation results (see below).
+- `holdout-prediction.png` — predicted-vs-actual scatter plot for Ridge T1 on 2026 holdout.
+- `feature-importance.png` — Random Forest feature importance (tree-based + permutation).
+
+Full experiment metrics (train: 2,028 rows, 2022–2024): T1 MAE ≈ 17.39 (±5), RMSE ≈ 28.23 (±5), T2 AP ≈ 0.627 (±0.03), positive prevalence ≈ 0.166 (±0.01), valid train: 1,675 rows, eval: 550 rows (2025).
 
 ## Resources and Data
 
@@ -109,3 +117,18 @@ Using a chronological split (train: 2022–2024, eval: 2025, holdout: 2026), two
 | T2 (high-offer) | Prevalence baseline | Positive prevalence | 0.17 | 2,028 | 676 |
 
 T1 (whether a school sent testers to SHSAT) is common (82.6% positive in training), so the mean baseline achieves low MAE. T2 (whether a school received ≥ 6 offers to any target school) is rarer (16.9% positive), and the prevalence baseline scores below random on average precision, reflecting the challenge of predicting high-offer schools without features.
+
+## 2026 Holdout Evaluation
+
+The full pipeline now includes a chronological holdout evaluation on 2026 data (`data/raw/shsat/2026-shsat-discovery-overall-summary-website.xlsx`). Models train on 2022–2024 and evaluate on 2026, producing `holdout-metrics.json` and `holdout-prediction.png` under `results/full/`.
+
+| Model | Target | Features | Metric | Value | Valid Eval |
+|-------|--------|----------|--------|-------|------------|
+| Ridge T1 (dropna) | Participation | 4 (admissions + 3 directory) | MAE | 21.88 | 395 |
+| Ridge T1 (imputed) | Participation | 4 (admissions + 3 directory) | MAE | 21.61 | 405 |
+| Random Forest T2 (dropna) | High-offer | 5 (admissions + 4 directory) | AP | **0.723** | 452 |
+| Random Forest T2 (imputed) | High-offer | 5 (admissions + 4 directory) | AP | 0.716 | 465 |
+| GradientBoosting T2 (baseline) | High-offer | 5 (admissions + 4 directory) | AP | 0.707 | 452 |
+| GradientBoosting T2 (tuned) | High-offer | 5 (admissions + 4 directory) | AP | 0.724 | 452 |
+
+Holdout results mirror 2025 patterns: Random Forest remains strongest on T2 (AP 0.723), Ridge on T1 underperforms the single-feature baseline (MAE 21.88 vs 17.39), and directory features genuinely help T2 (hs_admissions_numeric dominates by permutation importance, dir_totalstudents inflates tree-based scores but scores zero by permutation). Holdout eval rows (395–465) reflect directory coverage gaps: ~30% of 2026 schools lack matching directory records, reducing valid features. The holdout chart (`holdout-prediction.png`) plots predicted vs actual T1 counts with a reference line.
