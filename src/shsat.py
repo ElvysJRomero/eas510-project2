@@ -7,7 +7,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression, Ridge, LogisticRegression
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingRegressor
+from sklearn.model_selection import cross_validate, KFold, StratifiedKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, average_precision_score
+from sklearn.impute import SimpleImputer
 
 
 FEEDER_SHEET = "Public Sending Offers_SUPP"
@@ -364,3 +369,265 @@ def train_prevalence_baseline(
             "eval_years": eval_years,
         },
     }
+
+
+def train_ridge_comparison(
+    df: pd.DataFrame,
+    train_years: list[int],
+    eval_years: list[int],
+    feature_columns: list[str],
+    alpha: float = 1.0,
+) -> dict:
+    """Evaluate a Ridge regression comparison model for T1 (participation).
+
+    Uses multiple directory/institutional features instead of the single
+    hs_admissions_raw baseline.  Returns MAE/RMSE on the evaluation split
+    using only rows with valid (non-null) features and T1 target.
+
+    Parameters
+    ----------
+    df : Full dataframe with T1 column already constructed.
+    train_years : Years used for training.
+    eval_years : Years used for evaluation.
+    feature_columns : List of feature column names to use (e.g.
+        ['hs_admissions_numeric', 'dir_totalstudents', 'dir_coursepassrate']).
+    alpha : Ridge regularisation strength.
+
+    Returns
+    -------
+    dict with keys: baseline, target, metrics, mean_tester_count,
+                    row_counts, evaluation_conditions
+    """
+    splits = split_data_by_year(df, train_years, eval_years)
+    train = splits["train"]
+    eval_df = splits["eval"]
+
+    t1_mean = float(train["T1"].mean())
+
+    train_valid = train.dropna(subset=["T1"] + feature_columns).copy()
+    eval_valid = eval_df.dropna(subset=["T1"] + feature_columns).copy()
+
+    if len(train_valid) == 0 or len(eval_valid) == 0:
+        return {
+            "baseline": "ridge_empty",
+            "target": "T1",
+            "metrics": {"mae": float("nan"), "rmse": float("nan")},
+            "mean_tester_count": t1_mean,
+            "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "eval_years": eval_years,
+                "features": feature_columns,
+            },
+        }
+
+    ridge_model = Ridge(alpha=alpha)
+    ridge_model.fit(train_valid[feature_columns], train_valid["T1"])
+    t1_predictions = ridge_model.predict(eval_valid[feature_columns])
+
+    t1_values = eval_valid["T1"].values.astype(float)
+
+    mae = float(mean_absolute_error(t1_values, t1_predictions))
+    rmse = float(root_mean_squared_error(t1_values, t1_predictions))
+
+    return {
+        "baseline": f"ridge_{alpha}",
+        "target": "T1",
+        "metrics": {"mae": mae, "rmse": rmse},
+        "mean_tester_count": t1_mean,
+        "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+        "evaluation_conditions": {
+            "train_years": train_years,
+            "eval_years": eval_years,
+            "features": feature_columns,
+        },
+    }
+
+
+def train_random_forest_t2(
+    df: pd.DataFrame,
+    train_years: list[int],
+    eval_years: list[int],
+    feature_columns: list[str],
+    n_estimators: int = 100,
+) -> dict:
+    """Evaluate a Random Forest comparison model for T2 (high-offer).
+
+    Uses multiple directory/institutional features.  Returns average
+    precision and positive prevalence on the evaluation split.
+
+    Parameters
+    ----------
+    df : Full dataframe with T2 column already constructed.
+    train_years : Years used for training.
+    eval_years : Years used for evaluation.
+    feature_columns : List of feature column names to use.
+    n_estimators : Number of trees.
+
+    Returns
+    -------
+    dict with keys: baseline, target, metrics, t2_prevalence,
+                    row_counts, evaluation_conditions
+    """
+    splits = split_data_by_year(df, train_years, eval_years)
+    train = splits["train"]
+    eval_df = splits["eval"]
+
+    t2_prevalence = float(train["T2"].mean())
+
+    train_valid = train.dropna(subset=["T2"] + feature_columns).copy()
+    eval_valid = eval_df.dropna(subset=["T2"] + feature_columns).copy()
+
+    if len(train_valid) == 0 or len(eval_valid) == 0:
+        return {
+            "baseline": "rf_empty",
+            "target": "T2",
+            "metrics": {"ap": float("nan"), "positive_prevalence": float("nan")},
+            "t2_prevalence": t2_prevalence,
+            "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "eval_years": eval_years,
+                "features": feature_columns,
+            },
+        }
+
+    rf_clf = RandomForestClassifier(
+        n_estimators=n_estimators,
+        random_state=42,
+        n_jobs=-1,
+    )
+    rf_clf.fit(train_valid[feature_columns], train_valid["T2"])
+    t2_probs = rf_clf.predict_proba(eval_valid[feature_columns])[:, 1]
+
+    t2_values = eval_valid["T2"].values.astype(float)
+
+    ap = float(average_precision_score(t2_values, t2_probs))
+    pos_prevalence = float(np.mean(t2_probs))
+
+    return {
+        "baseline": f"random_forest_{n_estimators}trees",
+        "target": "T2",
+        "metrics": {"ap": ap, "positive_prevalence": pos_prevalence},
+        "t2_prevalence": t2_prevalence,
+        "row_counts": {"train": len(train), "eval": len(eval_df), "valid_train": len(train_valid), "valid_eval": len(eval_valid)},
+        "evaluation_conditions": {
+            "train_years": train_years,
+            "eval_years": eval_years,
+            "features": feature_columns,
+        },
+    }
+
+
+def cross_validate_model(
+    df: pd.DataFrame,
+    train_years: list[int],
+    eval_years: list[int] | None,
+    feature_columns: list[str],
+    target_column: str,
+    use_classification: bool = False,
+    cv_folds: int = 5,
+    **model_params,
+) -> dict:
+    """Run k-fold cross-validation on a given model configuration.
+
+    Splits the training data into K folds, fits the model on K-1 folds,
+    evaluates on the held-out fold, and aggregates metrics.  Preprocessing
+    (scaler + imputer) is fit only on the training folds within each
+    cross-validation iteration.
+
+    Parameters
+    ----------
+    df : Full dataframe with targets constructed.
+    train_years : Years used for training.
+    eval_years : Optional evaluation years (for a separate final eval).
+    feature_columns : List of feature column names.
+    target_column : 'T1' or 'T2'.
+    use_classification : Whether to use StratifiedKFold (True) or KFold (False).
+    cv_folds : Number of cross-validation folds.
+    **model_params : Keyword arguments passed to the underlying model.
+
+    Returns
+    -------
+    dict with keys: cv_test_{metric}, cv_train_{metric}, best_{param},
+                    fold_{i}_test_{metric} for i in 0..K-1,
+                    row_counts, evaluation_conditions
+    """
+    train = df[df["admissions_year"].isin(train_years)].copy()
+    train_valid = train.dropna(subset=target_column + feature_columns)
+
+    if train_valid.empty:
+        return {
+            "baseline": "cv_empty",
+            "target": target_column,
+            "metrics": {},
+            "row_counts": {"train": len(train), "valid_train": len(train_valid)},
+            "evaluation_conditions": {
+                "train_years": train_years,
+                "features": feature_columns,
+            },
+        }
+
+    # Determine scaler + imputer config
+    numeric_features = []
+    categorical_features = []
+    for col in feature_columns:
+        series = train_valid[col]
+        if series.dtype in ["int64", "float64"]:
+            numeric_features.append(col)
+        elif series.dtype == "object" or series.dtype.name == "category":
+            categorical_features.append(col)
+        else:
+            numeric_features.append(col)  # treat as numeric by default
+
+    # Encode categoricals as dummy variables
+    if categorical_features:
+        train_encoded = pd.get_dummies(
+            train_valid[feature_columns], columns=categorical_features, drop_first=True, dtype=float
+        )
+    else:
+        train_encoded = train_valid[feature_columns].copy()
+
+    # Ensure all columns are float for sklearn
+    for col in train_encoded.columns:
+        train_encoded[col] = pd.to_numeric(train_encoded[col], errors="coerce")
+
+    # Add target
+    train_encoded[target_column] = train_valid[target_column].values
+
+    # Cross-validation
+    if use_classification:
+        cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
+        metric_names = ["average_precision", "roc_auc"]
+    else:
+        cv = KFold(n_splits=cv_folds, shuffle=True, random_state=42)
+        metric_names = ["neg_mean_absolute_error", "neg_root_mean_squared_error"]
+
+    # Use the model class passed via model_params
+    model_class = model_params.pop("model_class")
+    cv_results = cross_validate(
+        estimator=model_class(**model_params),
+        X=train_encoded[numeric_features],
+        y=train_encoded[target_column],
+        cv=cv,
+        scoring=metric_names,
+        return_train_score=True,
+        n_jobs=-1,
+    )
+
+    result = {
+        "baseline": f"cv_{model_class.__name__}",
+        "target": target_column,
+        "row_counts": {"train": len(train), "valid_train": len(train_valid)},
+        "evaluation_conditions": {
+            "train_years": train_years,
+            "features": feature_columns,
+            "cv_folds": cv_folds,
+        },
+    }
+
+    for metric_key, metric_name in zip(cv_results["test_score"].T, metric_names):
+        result[f"cv_test_{metric_name}"] = float(np.mean(metric_key))
+        result[f"cv_train_{metric_name}"] = float(np.mean(cv_results["train_score"].T[list(metric_names).index(metric_name)]))
+
+    return result

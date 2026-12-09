@@ -1,9 +1,9 @@
 """Document and export verified pipeline configuration constants.
 
 This module records the split, random seed, target construction,
-and baseline settings used in the interim baseline evaluation.
-It is the single source of truth for reproducing the documented
-chronological boundaries and baseline parameters.
+baseline settings, and directory integration parameters used in the
+pipeline. It is the single source of truth for reproducing the
+documented chronological boundaries and model configurations.
 """
 
 from __future__ import annotations
@@ -12,6 +12,9 @@ from src.shsat import (
     CANONICAL_COLUMNS,
     DEVELOPER_FILE_MAP,
     FEEDER_SHEET,
+)
+from src.directory import (
+    DIRECTORY_FILE_MAP,
 )
 
 # ---------------------------------------------------------------------------

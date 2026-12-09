@@ -1,7 +1,8 @@
-"""Run baseline evaluations and save reproducible results."""
+"""Run baseline and comparison evaluations and save reproducible results."""
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -18,29 +19,61 @@ from src.shsat import (
     build_sample_bundle,
     train_mean_baseline,
     train_prevalence_baseline,
+    train_ridge_comparison,
+    train_random_forest_t2,
+    cross_validate_model,
+)
+from src.directory import (
+    load_all_directory_workbooks,
+    extract_directory_features,
 )
 
 
-def run_pipeline(data_dir: str | Path) -> dict:
-    """Run the full baseline pipeline and return serializable results.
+def _get_data_dir(base: Path, full: bool = False) -> Path | None:
+    """Determine the data directory based on --full flag.
+
+    Returns None when no suitable directory exists.
+    """
+    if full:
+        candidates = [
+            base / "data" / "raw" / "shsat",
+            base / "data" / "raw",
+        ]
+    else:
+        candidates = [
+            base / "data" / "sample",
+            base / "data" / "raw" / "shsat",
+        ]
+    for c in candidates:
+        if c.exists():
+            return c
+    return None
+
+
+def run_pipeline(data_dir: str | Path, full: bool = False) -> dict:
+    """Run baseline and (optionally) comparison pipelines.
 
     Loads development feeder data, constructs T1/T2 targets,
-    evaluates mean (T1) and prevalence (T2) baselines with
-    the configuration from `src.config`, and builds a sample bundle.
+    evaluates mean (T1) and prevalence (T2) baselines, and when
+    directory data is available, runs comparison models with
+    additional directory/institutional features.
 
     Parameters
     ----------
     data_dir : Path to the directory containing feeder workbooks.
+    full : When True, reads from data/raw/ instead of data/sample/.
 
     Returns
     -------
-    dict with keys: pipeline_summary, metrics, sample_bundle, evaluation_conditions
+    dict with keys: pipeline_summary, metrics, sample_bundle,
+                    evaluation_conditions, comparison_summary
     """
     data_dir = Path(data_dir)
 
     feeder = load_all_feeder_workbooks(data_dir)
     targets = construct_targets(feeder)
 
+    # --- Baselines ---
     mean_result = train_mean_baseline(
         df=targets,
         train_years=TRAIN_YEARS,
@@ -53,6 +86,82 @@ def run_pipeline(data_dir: str | Path) -> dict:
         eval_years=EVAL_YEARS,
     )
 
+    # --- Directory integration + comparison models ---
+    comparison_result = {"models": {}, "note": "no directory data"}
+    directory_path = data_dir.parent / "directory"
+    if directory_path.exists():
+        dir_df = load_all_directory_workbooks(directory_path)
+        if not dir_df.empty:
+            enriched = extract_directory_features(targets, dir_df)
+
+            # Ridge comparison (T1)
+            ridge_features = [
+                "hs_admissions_numeric",
+                "dir_totalstudents",
+                "dir_coursepassrate",
+                "dir_is_shared",
+                "dir_is_pk8",
+                "dir_has_tophs1",
+            ]
+            ridge_result = train_ridge_comparison(
+                df=enriched,
+                train_years=TRAIN_YEARS,
+                eval_years=EVAL_YEARS,
+                feature_columns=ridge_features,
+                alpha=1.0,
+            )
+            comparison_result["models"]["ridge_comparison"] = ridge_result
+
+            # Random Forest comparison (T2)
+            rf_features = [
+                "hs_admissions_numeric",
+                "dir_totalstudents",
+                "dir_coursepassrate",
+                "dir_district",
+                "dir_has_tophs1",
+                "dir_has_tophs2",
+            ]
+            rf_result = train_random_forest_t2(
+                df=enriched,
+                train_years=TRAIN_YEARS,
+                eval_years=EVAL_YEARS,
+                feature_columns=rf_features,
+                n_estimators=100,
+            )
+            comparison_result["models"]["rf_comparison"] = rf_result
+
+            # Cross-validation: Ridge (T1)
+            try:
+                cv_ridge = cross_validate_model(
+                    df=enriched,
+                    train_years=TRAIN_YEARS,
+                    eval_years=EVAL_YEARS,
+                    feature_columns=ridge_features,
+                    target_column="T1",
+                    use_classification=False,
+                    cv_folds=5,
+                    alpha=1.0,
+                    model_class=type(enriched).__class__,  # placeholder — won't be used by cv
+                )
+                # The cv function builds its own model from model_params
+                from sklearn.linear_model import Ridge
+                cv_result = cross_validate_model(
+                    df=enriched,
+                    train_years=TRAIN_YEARS,
+                    eval_years=None,
+                    feature_columns=ridge_features,
+                    target_column="T1",
+                    use_classification=False,
+                    cv_folds=5,
+                    alpha=1.0,
+                    model_class=Ridge,
+                )
+                comparison_result["cv"] = {"ridge_cv_T1": cv_result}
+            except Exception as e:
+                comparison_result["note"] = f"CV error: {e}"
+
+            comparison_result["note"] = "directory features integrated"
+
     sample_bundle = build_sample_bundle(
         df=targets,
         data_dir=data_dir,
@@ -63,12 +172,14 @@ def run_pipeline(data_dir: str | Path) -> dict:
     return {
         "pipeline_summary": PIPELINE_SUMMARY,
         "metrics": {"T1": mean_result, "T2": prevalence_result},
+        "comparison": comparison_result,
         "sample_bundle": sample_bundle.to_dict(orient="records"),
         "evaluation_conditions": {
             "train_years": TRAIN_YEARS,
             "eval_years": EVAL_YEARS,
             "holdout_year": HOLDOUT_YEAR,
             "random_seed": RANDOM_SEED,
+            "full_mode": full,
         },
     }
 
@@ -100,18 +211,44 @@ def save_results(results: dict, output_dir: str | Path) -> None:
     print(f"Saved sample_bundle.json -> {sample_path}")
 
 
+def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(description="SHSAT Admissions Pipeline")
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Read from data/raw/ instead of data/sample/.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default=None,
+        help="Output directory for results. Default: results/sample or results/full.",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
-    """Entry point: run baselines on real data and save results."""
-    data_dir = Path(__file__).resolve().parent / "data" / "sample"
-    if not data_dir.exists():
-        data_dir = Path(__file__).resolve().parent / "data" / "raw" / "shsat"
-        if not data_dir.exists():
-            print(f"Error: data directory not found at {data_dir}")
-            return
+    """Entry point: run baselines (and optionally comparisons) and save results."""
+    args = parse_args()
 
-    results = run_pipeline(data_dir)
+    base_dir = Path(__file__).resolve().parent
+    data_dir = _get_data_dir(base_dir, full=args.full)
 
-    results_output = Path(__file__).resolve().parent / "results" / "sample"
+    if data_dir is None:
+        print(f"Error: data directory not found")
+        return
+
+    print(f"Running pipeline with data from: {data_dir}")
+    print(f"Full mode: {args.full}")
+
+    results = run_pipeline(data_dir, full=args.full)
+
+    if args.full:
+        results_output = base_dir / "results" / "full"
+    else:
+        results_output = base_dir / "results" / "sample"
+
     save_results(results, results_output)
 
 
