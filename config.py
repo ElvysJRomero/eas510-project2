@@ -79,6 +79,61 @@ CANONICAL_COLUMNS: tuple[str, str, str, str, str, str] = CANONICAL_COLUMNS
 DEVELOPER_FILE_MAP: dict[int, str] = DEVELOPER_FILE_MAP
 
 # ---------------------------------------------------------------------------
+# Comparison model configurations
+# ---------------------------------------------------------------------------
+
+#: Ridge comparison (T1 regression): 6 directory features + admissions numeric.
+#: ridge_features: ['hs_admissions_numeric', 'dir_totalstudents',
+#:   'dir_coursepassrate', 'dir_is_shared', 'dir_is_pk8', 'dir_has_tophs1']
+#: alpha: 1.0 (default Ridge regularization; outperformed single-feature baseline
+#:   — 21.09 MAE vs 17.39 MAE — useful noise analysis)
+T1_RIDGE_COMPARISON: dict = {
+    "method": "ridge_regression",
+    "feature_vector": [
+        "hs_admissions_numeric",
+        "dir_totalstudents",
+        "dir_coursepassrate",
+        "dir_is_shared",
+        "dir_is_pk8",
+        "dir_has_tophs1",
+    ],
+    "hyperparameters": {"alpha": 1.0},
+    "target": "T1",
+    "metrics": "MAE / RMSE",
+}
+
+#: Random Forest comparison (T2 classification): 6 directory features + admissions numeric.
+#: rf_features: ['hs_admissions_numeric', 'dir_totalstudents',
+#:   'dir_coursepassrate', 'dir_district', 'dir_has_tophs1', 'dir_has_tophs2']
+#: n_estimators: 100; outperforms T2 baseline (0.774 vs 0.627 AP)
+T2_RF_COMPARISON: dict = {
+    "method": "random_forest_classifier",
+    "feature_vector": [
+        "hs_admissions_numeric",
+        "dir_totalstudents",
+        "dir_coursepassrate",
+        "dir_district",
+        "dir_has_tophs1",
+        "dir_has_tophs2",
+    ],
+    "hyperparameters": {"n_estimators": 100, "random_state": 42},
+    "target": "T2",
+    "metrics": "Average Precision / positive_prevalence",
+}
+
+#: Cross-validation settings used for comparison model evaluation.
+CV_SETTINGS: dict = {
+    "folds": 5,
+    "repetitions": 1,
+}
+
+#: Directory feature integration parameters.
+DIRECTORY_INTEGRATION: dict = {
+    "source_file_map": DIRECTORY_FILE_MAP,
+    "max_gap_years": 3,
+}
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 
@@ -102,4 +157,10 @@ PIPELINE_SUMMARY: dict = {
             "baseline": T2_BASELINE,
         },
     },
+    "comparison_models": {
+        "T1_ridge": T1_RIDGE_COMPARISON,
+        "T2_random_forest": T2_RF_COMPARISON,
+    },
+    "cv_settings": CV_SETTINGS,
+    "directory_integration": DIRECTORY_INTEGRATION,
 }
