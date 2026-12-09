@@ -70,7 +70,18 @@ Raw SHSAT data contains suppressed counts (\"0-5\", \"s\") that pandas reads as 
 | A (default) | Drop rows with any NaN feature/target | 21.09 / 403 | 0.774 / 459 |
 | B (impute) | Impute missing directory features by district median/mode before dropping | 21.04 / 409 | 0.764 / 468 |
 
-Option B recovers 11 train and 6 eval rows for Ridge, and 13 train / 9 eval for RF. Ridge with imputation slightly improves MAE (21.04 vs 21.09), while RF with imputation sees a negligible AP decrease (0.764 vs 0.774) due to increased noise in the larger training set. Both options produce nearly identical conclusions for Ridge (underperforms baseline) and RF (outperforms baseline). We report both in the final report to quantify suppression impact.
+**Key finding:** Option B recovers only 6-11 rows (out of 427 that *appear* recoverable). The 621 remaining NaN after imputation come from schools with `dir_district = None` — no district-level median/mode can be computed. Directory coverage gaps are structural (schools missing from directory), not suppressible. Suppressed values alone affect only 55 train rows (2.7%). Both options produce nearly identical conclusions for Ridge (underperforms baseline) and RF (outperforms baseline).
+
+| Feature | NaN in train (Option A) | NaN in train (Option B) |
+|---------|-------------------------|-------------------------|
+| hs_admissions_numeric (suppressed) | 55 | 55 |
+| dir_totalstudents (partial dir coverage) | 628 | 621 |
+| dir_coursepassrate (partial dir coverage) | 634 | 621 |
+| dir_is_shared (missing dir data) | 621 | 621 |
+| dir_is_pk8 (missing dir data) | 621 | 621 |
+| dir_has_tophs1 (missing dir data) | 621 | 621 |
+
+We report Option A (dropna) as the primary result because Option B's 621 district-level imputations add noise that marginally harms RF (0.774 → 0.764 AP) and barely improves Ridge (21.09 → 21.04 MAE). Option B serves as a stress test confirming that directory gap imputation has limited impact — directory coverage, not suppression, is the primary constraint.
 
 ## Results (Preliminary)
 
