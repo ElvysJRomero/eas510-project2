@@ -18,19 +18,17 @@
         "positive_threshold": 0,
         "baseline": {
           "method": "linear_regression",
-          "metric": "MAE / RMSE",
-          "description": "Predict the continuous numeric T1 (tester count) using Ridge regression on hs_admissions_raw.",
-          "reg_alpha": 1.0
+          "metrics": "MAE / RMSE",
+          "description": "Predict continuous numeric T1 (tester count) using linear regression on hs_admissions_raw."
         }
       },
       "T2": {
         "name": "high_offer",
         "positive_threshold": 6,
         "baseline": {
-          "method": "ridge_regression",
-          "metric": "MAE / RMSE",
-          "description": "Predict the continuous numeric T2 (offer count) using Ridge regression on hs_admissions_raw and testers_raw.",
-          "reg_alpha": 1.0
+          "method": "logistic_regression",
+          "metrics": "Average Precision / positive_prevalence",
+          "description": "Binary classification predicting high-offer status (offers >= 6) using logistic regression on hs_admissions_raw."
         }
       }
     }

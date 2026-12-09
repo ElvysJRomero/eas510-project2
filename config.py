@@ -48,20 +48,18 @@ T2_HIGH_OFFER_THRESHOLD: int = 6
 # Baseline configurations
 # ---------------------------------------------------------------------------
 
-#: T1 baseline: Ridge regression predicting testers_raw from hs_admissions_raw.
+#: T1 baseline: Linear regression predicting continuous tester count.
 T1_BASELINE: dict[str, str | float] = {
     "method": "linear_regression",
-    "metric": "MAE / RMSE",
-    "description": "Predict the continuous numeric T1 (tester count) using Ridge regression on hs_admissions_raw.",
-    "reg_alpha": 1.0,
+    "metrics": "MAE / RMSE",
+    "description": "Predict continuous numeric T1 (tester count) using linear regression on hs_admissions_raw.",
 }
 
-#: T2 baseline: Ridge regression predicting offers_raw from hs_admissions_raw and testers_raw.
+#: T2 baseline: Logistic regression predicting binary high-offer flag (1 if offers >= 6, 0 if 0-5).
 T2_BASELINE: dict[str, str | float] = {
-    "method": "ridge_regression",
-    "metric": "MAE / RMSE",
-    "description": "Predict the continuous numeric T2 (offer count) using Ridge regression on hs_admissions_raw and testers_raw.",
-    "reg_alpha": 1.0,
+    "method": "logistic_regression",
+    "metrics": "Average Precision / positive_prevalence",
+    "description": "Binary classification predicting high-offer status (offers >= 6) using logistic regression on hs_admissions_raw.",
 }
 
 # ---------------------------------------------------------------------------
