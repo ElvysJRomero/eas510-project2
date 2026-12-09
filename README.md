@@ -66,11 +66,16 @@ Notable: Ridge with 4 directory features performs *worse* than the single-featur
 
 ## Feature Importance
 
-The Random Forest (5 features) was analyzed for feature importance using both tree-based splitting gain and permutation importance (10 repetitions). The chart below shows both aggregated to the 5 base feature level:
+The Random Forest (5 features) was analyzed for feature importance using two complementary methods:
+
+- **Tree-based importance (blue bars):** measures how much each feature reduces prediction error across all tree splits. Features with more possible split points (e.g. continuous values) tend to score higher, and this metric can overstate the importance of features that capture noise rather than signal.
+- **Permutation importance (red bars):** measures how much model accuracy drops when the feature values are randomly shuffled on held-out data. A score near zero or negative means the feature is *not* actually predictive — it may be correlated with other features but adds no independent signal.
+
+Aggregating both methods back to the 5 base features (one score per feature, rather than per dummy column) reveals a clear mismatch for one variable:
 
 ![Feature Importance — T2 Random Forest](results/full/feature-importance.png)
 
-`dir_totalstudents` ranks highest by tree-based importance (0.345) but scores ~0 by permutation (-0.0002), indicating it captures correlation with other features rather than genuine predictive signal. `hs_admissions_numeric` is the most *truly predictive* feature by both metrics; `dir_district` (0.048 permutation) is the strongest directory feature that genuinely helps predict high-offer status. The remaining directory features (`dir_coursepassrate`, `dir_gradespan`) contribute weakly but consistently.
+`dir_totalstudents` (School Enrollment) ranks highest by tree-based importance (0.34) but scores effectively zero by permutation (-0.00), meaning it captures correlation with other features rather than genuine predictive signal. `hs_admissions_numeric` (SHSAT Admissions Count) is the most *truly predictive* feature by both metrics (0.27 tree-based, 0.13 permutation). `dir_district` (0.048 permutation) is the strongest directory feature that genuinely helps, while `dir_coursepassrate` and `dir_gradespan` contribute weakly but consistently.
 
 ## Suppression Handling
 

@@ -625,34 +625,6 @@ def analyze_feature_importance(
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
 
-    # Inline explanation: what each method measures and the key finding
-    explanation_lines = [
-        (
-            "Tree-based importance (blue): measures how much each feature reduces prediction error across all "
-            "tree splits. It favors features with more split points (e.g. continuous values) and can "
-            "overstate the importance of features that capture noise.\n"
-            "Permutation importance (red): measures how much model accuracy drops when the feature values "
-            "are randomly shuffled on held-out data. A score near zero or negative means the feature "
-            "is not actually predictive — it may be correlated with other features but adds no "
-            "independent signal."
-        ),
-        (
-            "Key finding: 'School Enrollment' has the highest tree-based importance (0.34) but effectively "
-            "zero permutation importance (-0.00), suggesting it captures correlation rather than genuine "
-            "predictive signal. 'SHSAT Admissions Count' is the most reliable predictor by both metrics."
-        ),
-    ]
-    ax.text(
-        0.01,
-        0.01,
-        "\n".join(explanation_lines),
-        transform=ax.transAxes,
-        fontsize=8,
-        verticalalignment="bottom",
-        horizontalalignment="left",
-        bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.3, pad=0.5),
-    )
-
     chart_path = Path("results/full/feature-importance.png")
     chart_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(chart_path), bbox_inches="tight", dpi=150)
