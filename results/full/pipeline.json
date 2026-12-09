@@ -84,8 +84,8 @@
       "baseline": "linear_regression",
       "target": "T1",
       "metrics": {
-        "mae": 17.387051267628227,
-        "rmse": 28.22844730303179
+        "mae": 17.387051267628223,
+        "rmse": 28.228447303031793
       },
       "mean_tester_count": 43.93492537313433,
       "row_counts": {
@@ -137,8 +137,8 @@
         "baseline": "ridge_1.0",
         "target": "T1",
         "metrics": {
-          "mae": 21.161463835202238,
-          "rmse": 32.11583155745688
+          "mae": 21.161463835202234,
+          "rmse": 32.11583155745687
         },
         "mean_tester_count": 43.93492537313433,
         "row_counts": {
@@ -168,7 +168,7 @@
         "baseline": "random_forest_100trees",
         "target": "T2",
         "metrics": {
-          "ap": 0.7628443181512254,
+          "ap": 0.7628235179474482,
           "positive_prevalence": 0.28479484386347126
         },
         "t2_prevalence": 0.16863905325443787,
@@ -200,8 +200,8 @@
         "baseline": "gradient_boosting_n100_d3_lr0.1",
         "target": "T2",
         "metrics": {
-          "ap": 0.7048303707431909,
-          "positive_prevalence": 0.3015580998480179
+          "ap": 0.7053690584770709,
+          "positive_prevalence": 0.3015818387911052
         },
         "t2_prevalence": 0.16863905325443787,
         "row_counts": {
@@ -239,8 +239,8 @@
         "baseline": "gradient_boosting_n200_d5_lr0.2",
         "target": "T2",
         "metrics": {
-          "ap": 0.7573282644688888,
-          "positive_prevalence": 0.2738230288384069
+          "ap": 0.7423107182121553,
+          "positive_prevalence": 0.265881243626789
         },
         "t2_prevalence": 0.16863905325443787,
         "row_counts": {
@@ -279,7 +279,7 @@
         "target": "T1",
         "metrics": {
           "mae": 21.114236375359923,
-          "rmse": 32.004579709216074
+          "rmse": 32.00457970921608
         },
         "mean_tester_count": 43.93492537313433,
         "row_counts": {
@@ -309,7 +309,7 @@
         "baseline": "random_forest_100trees",
         "target": "T2",
         "metrics": {
-          "ap": 0.762635862360147,
+          "ap": 0.7626562661290271,
           "positive_prevalence": 0.26701307488807485
         },
         "t2_prevalence": 0.16863905325443787,
@@ -338,7 +338,43 @@
         }
       }
     },
-    "note": "directory features integrated"
+    "note": "directory features integrated",
+    "feature_importance": {
+      "feature_importance": {
+        "hs_admissions_numeric": 0.26989521155402696,
+        "dir_totalstudents": 0.34482753432459,
+        "dir_coursepassrate": 0.15467867479407588,
+        "dir_district": 0.1775942082099231,
+        "dir_gradespan": 0.053004371117384194
+      },
+      "permutation_importance": {
+        "hs_admissions_numeric": 0.1298474945533769,
+        "dir_totalstudents": -0.0002178649237471685,
+        "dir_coursepassrate": 0.018736383442265858,
+        "dir_district": 0.047930283224401064,
+        "dir_gradespan": 0.006100217864923808
+      },
+      "chart_path": "results/full/feature-importance.png",
+      "evaluation_conditions": {
+        "train_years": [
+          2022,
+          2023,
+          2024
+        ],
+        "eval_years": [
+          2025
+        ],
+        "features": [
+          "hs_admissions_numeric",
+          "dir_totalstudents",
+          "dir_coursepassrate",
+          "dir_district",
+          "dir_gradespan"
+        ],
+        "n_estimators": 100,
+        "n_repeats": 10
+      }
+    }
   },
   "sample_bundle": [
     {

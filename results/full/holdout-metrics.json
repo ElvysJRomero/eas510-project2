@@ -1,0 +1,221 @@
+{
+  "models": {
+    "ridge_T1": {
+      "baseline": "ridge_1.0",
+      "target": "T1",
+      "metrics": {
+        "mae": 21.875412425327887,
+        "rmse": 35.36790079447267
+      },
+      "mean_tester_count": 43.93492537313433,
+      "row_counts": {
+        "train": 2028,
+        "eval": 677,
+        "valid_train": 1243,
+        "valid_eval": 395
+      },
+      "evaluation_conditions": {
+        "train_years": [
+          2022,
+          2023,
+          2024
+        ],
+        "eval_years": [
+          2026
+        ],
+        "features": [
+          "hs_admissions_numeric",
+          "dir_totalstudents",
+          "dir_coursepassrate",
+          "dir_has_tophs1"
+        ]
+      }
+    },
+    "rf_T2": {
+      "baseline": "random_forest_100trees",
+      "target": "T2",
+      "metrics": {
+        "ap": 0.7231414486462938,
+        "positive_prevalence": 0.23096386430678464
+      },
+      "t2_prevalence": 0.16863905325443787,
+      "row_counts": {
+        "train": 2028,
+        "eval": 677,
+        "valid_train": 1394,
+        "valid_eval": 452
+      },
+      "evaluation_conditions": {
+        "train_years": [
+          2022,
+          2023,
+          2024
+        ],
+        "eval_years": [
+          2026
+        ],
+        "features": [
+          "hs_admissions_numeric",
+          "dir_totalstudents",
+          "dir_coursepassrate",
+          "dir_district",
+          "dir_gradespan"
+        ]
+      }
+    },
+    "gb_baseline_T2": {
+      "baseline": "gradient_boosting_n100_d3_lr0.1",
+      "target": "T2",
+      "metrics": {
+        "ap": 0.7073705220338729,
+        "positive_prevalence": 0.24282982262494698
+      },
+      "t2_prevalence": 0.16863905325443787,
+      "row_counts": {
+        "train": 2028,
+        "eval": 677,
+        "valid_train": 1394,
+        "valid_eval": 452
+      },
+      "evaluation_conditions": {
+        "train_years": [
+          2022,
+          2023,
+          2024
+        ],
+        "eval_years": [
+          2026
+        ],
+        "features": [
+          "hs_admissions_numeric",
+          "dir_totalstudents",
+          "dir_coursepassrate",
+          "dir_district",
+          "dir_gradespan"
+        ],
+        "hyperparameters": {
+          "n_estimators": 100,
+          "max_depth": 3,
+          "learning_rate": 0.1,
+          "subsample": 1.0,
+          "random_state": 42
+        }
+      }
+    },
+    "gb_tuned_T2": {
+      "baseline": "gradient_boosting_n200_d5_lr0.2",
+      "target": "T2",
+      "metrics": {
+        "ap": 0.7244706424390578,
+        "positive_prevalence": 0.2237340424155642
+      },
+      "t2_prevalence": 0.16863905325443787,
+      "row_counts": {
+        "train": 2028,
+        "eval": 677,
+        "valid_train": 1394,
+        "valid_eval": 452
+      },
+      "evaluation_conditions": {
+        "train_years": [
+          2022,
+          2023,
+          2024
+        ],
+        "eval_years": [
+          2026
+        ],
+        "features": [
+          "hs_admissions_numeric",
+          "dir_totalstudents",
+          "dir_coursepassrate",
+          "dir_district",
+          "dir_gradespan"
+        ],
+        "hyperparameters": {
+          "n_estimators": 200,
+          "max_depth": 5,
+          "learning_rate": 0.2,
+          "subsample": 0.7,
+          "random_state": 42
+        }
+      }
+    },
+    "ridge_T1_imputed": {
+      "baseline": "ridge_1.0",
+      "target": "T1",
+      "metrics": {
+        "mae": 21.614268230942514,
+        "rmse": 35.040855447607804
+      },
+      "mean_tester_count": 43.93492537313433,
+      "row_counts": {
+        "train": 2028,
+        "eval": 677,
+        "valid_train": 1254,
+        "valid_eval": 405
+      },
+      "evaluation_conditions": {
+        "train_years": [
+          2022,
+          2023,
+          2024
+        ],
+        "eval_years": [
+          2026
+        ],
+        "features": [
+          "hs_admissions_numeric",
+          "dir_totalstudents",
+          "dir_coursepassrate",
+          "dir_has_tophs1"
+        ]
+      }
+    },
+    "rf_T2_imputed": {
+      "baseline": "random_forest_100trees",
+      "target": "T2",
+      "metrics": {
+        "ap": 0.7160336159762155,
+        "positive_prevalence": 0.21735176651305685
+      },
+      "t2_prevalence": 0.16863905325443787,
+      "row_counts": {
+        "train": 2028,
+        "eval": 677,
+        "valid_train": 1407,
+        "valid_eval": 465
+      },
+      "evaluation_conditions": {
+        "train_years": [
+          2022,
+          2023,
+          2024
+        ],
+        "eval_years": [
+          2026
+        ],
+        "features": [
+          "hs_admissions_numeric",
+          "dir_totalstudents",
+          "dir_coursepassrate",
+          "dir_district",
+          "dir_gradespan"
+        ]
+      }
+    }
+  },
+  "chart_path": "results/full/holdout-prediction.png",
+  "holdout_file": "2026-shsat-discovery-overall-summary-website.xlsx",
+  "metrics_path": "results/full/holdout-metrics.json",
+  "evaluation_conditions": {
+    "train_years": [
+      2022,
+      2023,
+      2024
+    ],
+    "holdout_year": 2026,
+    "holdout_file": "2026-shsat-discovery-overall-summary-website.xlsx",
+    "has_directory_features": true
+  }
+}

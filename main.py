@@ -24,6 +24,7 @@ from src.shsat import (
     train_gradient_boosting_t2,
     cross_validate_model,
     analyze_feature_importance,
+    evaluate_holdout_2026,
 )
 from src.directory import (
     load_all_directory_workbooks,
@@ -39,7 +40,6 @@ def _get_data_dir(base: Path, full: bool = False) -> Path | None:
     """
     if full:
         candidates = [
-            base / "data" / "raw" / "shsat",
             base / "data" / "raw",
         ]
     else:
@@ -296,7 +296,38 @@ def main() -> None:
     print(f"Running pipeline with data from: {data_dir}")
     print(f"Full mode: {args.full}")
 
-    results = run_pipeline(data_dir, full=args.full)
+    if args.full:
+        print("\n=== 2026 Holdout Evaluation ===")
+        holdout_dir = _get_data_dir(base_dir, full=True)
+        if holdout_dir is not None:
+            print(f"Using data from: {holdout_dir}")
+
+            holdout_result = evaluate_holdout_2026(holdout_dir)
+
+            holdout_output = base_dir / "results" / "full"
+            holdout_output.mkdir(parents=True, exist_ok=True)
+
+            # Save metrics JSON
+            from src.shsat import _json_serialize
+            metrics_path = holdout_output / "holdout-metrics.json"
+            with open(metrics_path, "w") as f:
+                json.dump(_json_serialize(holdout_result), f, indent=2, default=str)
+
+            print(f"Holdout metrics saved to: {metrics_path}")
+
+            if holdout_result.get("chart_path"):
+                print(f"Holdout chart saved to: {holdout_result['chart_path']}")
+
+            if holdout_result.get("models"):
+                for name, model_data in holdout_result.get("models", {}).items():
+                    metrics = model_data.get("metrics", {})
+                    row_counts = model_data.get("row_counts", {})
+                    if model_data.get("baseline", "").endswith("_empty"):
+                        print(f"  {name}: no valid rows (train={row_counts.get('valid_train', 0)}, eval={row_counts.get('valid_eval', 0)})")
+                    else:
+                        print(f"  {name}: {metrics}")
+
+    results = run_pipeline(data_dir / "shsat" if args.full else data_dir, full=args.full)
 
     if args.full:
         results_output = base_dir / "results" / "full"

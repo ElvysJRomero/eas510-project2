@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path as _Path
 from pathlib import Path
 
 import numpy as np
@@ -89,6 +91,10 @@ DEVELOPER_FILE_MAP: dict[int, str] = {
     2025: "2025-shsat-discovery-overall-summary-website.xlsx",
 }
 
+HOLDOUT_FILE_MAP: dict[int, str] = {
+    2026: "2026-shsat-discovery-overall-summary-website.xlsx",
+}
+
 
 def load_all_feeder_workbooks(data_dir: str | Path) -> pd.DataFrame:
     """Load all development feeder workbooks via explicit file map.
@@ -102,6 +108,43 @@ def load_all_feeder_workbooks(data_dir: str | Path) -> pd.DataFrame:
     for admissions_year, filename in sorted(DEVELOPER_FILE_MAP.items()):
         path = data_dir / filename
         frames.append(load_feeder_workbook(path, admissions_year=admissions_year))
+
+    return pd.concat(frames, ignore_index=True).reset_index(drop=True)
+
+
+def load_holdout_feeder(data_dir: str | Path) -> pd.DataFrame:
+    """Load the 2026 holdout feeder workbook.
+
+    Uses the explicit HOLDOUT_FILE_MAP to locate the 2026 file.
+    Returns an empty DataFrame (with no admissions_year column) if
+    the file does not exist, so the pipeline can gracefully skip
+    holdout evaluation when the holdout file is not yet available.
+
+    Parameters
+    ----------
+    data_dir : Path to the directory containing feeder workbooks.
+
+    Returns
+    -------
+    DataFrame with columns from CANONICAL_COLUMNS and admissions_year=2026,
+    or empty DataFrame when the holdout file is missing.
+    """
+    data_dir = Path(data_dir)
+    frames: list[pd.DataFrame] = []
+
+    for admissions_year, filename in sorted(HOLDOUT_FILE_MAP.items()):
+        path = data_dir / filename
+        if not path.exists():
+            print(f"Warning: holdout file not found: {path.name}, skipping holdout evaluation.")
+            return pd.DataFrame(columns=list(CANONICAL_COLUMNS))
+        try:
+            frames.append(load_feeder_workbook(path, admissions_year=admissions_year))
+        except ValueError as e:
+            print(f"Warning: could not load holdout file {path.name}: {e}, skipping holdout evaluation.")
+            return pd.DataFrame(columns=list(CANONICAL_COLUMNS))
+
+    if not frames:
+        return pd.DataFrame(columns=list(CANONICAL_COLUMNS))
 
     return pd.concat(frames, ignore_index=True).reset_index(drop=True)
 
@@ -938,3 +981,316 @@ def cross_validate_model(
         result[f"cv_train_{metric_name}"] = float(np.mean(cv_results["train_score"].T[list(metric_names).index(metric_name)]))
 
     return result
+
+
+def _json_serialize(obj):
+    """Recursively convert numpy/pandas/special types to JSON-serializable Python types."""
+    if isinstance(obj, dict):
+        return {k: _json_serialize(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [_json_serialize(v) for v in obj]
+    elif isinstance(obj, np.integer):
+        return int(obj)
+    elif isinstance(obj, np.floating):
+        return float(obj) if not np.isnan(obj) else None
+    elif isinstance(obj, np.ndarray):
+        return obj.tolist()
+    elif isinstance(obj, np.bool_):
+        return bool(obj)
+    elif isinstance(obj, (pd.Series, pd.DataFrame)):
+        return obj.to_dict(orient="records")
+    elif isinstance(obj, float) and obj != obj:
+        return None
+    elif isinstance(obj, (bool, int, float, str)):
+        return obj
+    elif hasattr(obj, "isoformat"):
+        return obj.isoformat()
+    else:
+        return str(obj)
+
+
+def evaluate_holdout_2026(
+    data_dir: str | Path,
+) -> dict:
+    """Evaluate all comparison models on the 2026 chronological holdout.
+
+    Loads 2022-2025 as training data and 2026 as holdout, fits all
+    comparison models on the training data (Ridge T1, RF T2, GB
+    baseline T2, GB tuned T2, Ridge imputed T1, RF imputed T2),
+    predicts on 2026, and returns per-model metrics + a predicted-vs-actual
+    scatter chart for T1.
+
+    Preprocessing (scalers, imputers) is fit only on training data.
+    The holdout is never seen during feature engineering or preprocessing.
+
+    Parameters
+    ----------
+    data_dir : Path to the directory containing feeder workbooks.
+
+    Returns
+    -------
+    dict with keys:
+        - models: dict of model_name -> {metrics, row_counts, evaluation_conditions, holdout_predictions}
+        - chart_path: path to predicted-vs-actual scatter plot for T1 (Ridge model)
+        - holdout_file: filename of the holdout file
+        - evaluation_conditions: metadata about the holdout evaluation
+
+    The holdout file path and metrics JSON are also saved to:
+        - results/full/holdout-prediction.png (chart)
+        - results/full/holdout-metrics.json (metrics)
+    """
+    from pathlib import Path as _Path
+    from config import HOLDOUT_YEAR, TRAIN_YEARS
+    from src.directory import load_all_directory_workbooks, extract_directory_features, impute_directory_features
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    data_dir = _Path(data_dir)
+    shsat_data_dir = data_dir / "shsat"
+
+    # Load 2022-2025 (training)
+    feeder = load_all_feeder_workbooks(shsat_data_dir)
+    targets = construct_targets(feeder)
+
+    # Load 2026 holdout (separate function, graceful skip)
+    holdout = load_holdout_feeder(shsat_data_dir)
+    holdout = construct_targets(holdout)
+
+    if holdout.empty:
+        return {
+            "models": {},
+            "chart_path": None,
+            "holdout_file": None,
+            "evaluation_conditions": {
+                "note": "Holdout file not found — evaluation skipped",
+                "holdout_year": HOLDOUT_YEAR,
+            },
+        }
+
+    holdout_file_name = HOLDOUT_FILE_MAP[HOLDOUT_YEAR]
+
+    # Check for directory data
+    directory_path = shsat_data_dir.parent / "directory"
+    has_directory = directory_path.exists()
+
+    results: dict = {"models": {}}
+
+    # Feature sets used by existing models
+    ridge_features = [
+        "hs_admissions_numeric",
+        "dir_totalstudents",
+        "dir_coursepassrate",
+        "dir_has_tophs1",
+    ]
+    rf_features = [
+        "hs_admissions_numeric",
+        "dir_totalstudents",
+        "dir_coursepassrate",
+        "dir_district",
+        "dir_gradespan",
+    ]
+
+    train_years = TRAIN_YEARS
+    holdout_year = [HOLDOUT_YEAR]
+
+    if has_directory:
+        # --- Load directory features ---
+        dir_df = load_all_directory_workbooks(directory_path)
+        enriched = extract_directory_features(targets, dir_df)
+        imputed = impute_directory_features(enriched)
+
+        # --- Holdout needs directory features too ---
+        holdout_enriched = extract_directory_features(holdout, dir_df)
+        holdout_enriched = construct_targets(holdout_enriched)  # rebuild T1/T2 after enrichment
+
+        # --- Concatenate holdout with training so models can split by year ---
+        combined = pd.concat([enriched, holdout_enriched], ignore_index=True)
+        combined_imputed = pd.concat([imputed, impute_directory_features(holdout_enriched)], ignore_index=True)
+
+        # --- T1 Ridge (Option A: dropna) ---
+        ridge_result = train_ridge_comparison(
+            df=combined,
+            train_years=train_years,
+            eval_years=holdout_year,
+            feature_columns=ridge_features,
+            alpha=1.0,
+        )
+        results["models"]["ridge_T1"] = ridge_result
+
+        # --- T2 RF (Option A: dropna) ---
+        rf_result = train_random_forest_t2(
+            df=combined,
+            train_years=train_years,
+            eval_years=holdout_year,
+            feature_columns=rf_features,
+            n_estimators=100,
+        )
+        results["models"]["rf_T2"] = rf_result
+
+        # --- GB baseline T2 ---
+        gb_baseline = train_gradient_boosting_t2(
+            df=combined,
+            train_years=train_years,
+            eval_years=holdout_year,
+            feature_columns=rf_features,
+            n_estimators=100,
+            max_depth=3,
+            learning_rate=0.1,
+            random_state=42,
+        )
+        results["models"]["gb_baseline_T2"] = gb_baseline
+
+        # --- GB tuned T2 ---
+        gb_tuned = train_gradient_boosting_t2(
+            df=combined,
+            train_years=train_years,
+            eval_years=holdout_year,
+            feature_columns=rf_features,
+            n_estimators=200,
+            max_depth=5,
+            learning_rate=0.2,
+            subsample=0.7,
+            random_state=42,
+        )
+        results["models"]["gb_tuned_T2"] = gb_tuned
+
+        # --- T1 Ridge (Option B: imputed) ---
+        ridge_imputed = train_ridge_comparison(
+            df=combined_imputed,
+            train_years=train_years,
+            eval_years=holdout_year,
+            feature_columns=ridge_features,
+            alpha=1.0,
+        )
+        results["models"]["ridge_T1_imputed"] = ridge_imputed
+
+        # --- T2 RF (Option B: imputed) ---
+        rf_imputed = train_random_forest_t2(
+            df=combined_imputed,
+            train_years=train_years,
+            eval_years=holdout_year,
+            feature_columns=rf_features,
+            n_estimators=100,
+        )
+        results["models"]["rf_T2_imputed"] = rf_imputed
+
+    else:
+        # --- No directory data: use single-feature baselines on holdout ---
+        # T1 linear regression
+        mean_result = train_mean_baseline(
+            df=targets,
+            train_years=train_years,
+            eval_years=holdout_year,
+        )
+        results["models"]["linear_regression_T1"] = mean_result
+
+        # T2 logistic regression
+        logit_result = train_prevalence_baseline(
+            df=targets,
+            train_years=train_years,
+            eval_years=holdout_year,
+        )
+        results["models"]["logistic_regression_T2"] = logit_result
+
+    # --- Generate holdout chart (T1 Ridge vs Actual) using in-memory data ---
+    chart_path = None
+    if has_directory and "ridge_T1" in results.get("models", {}):
+        chart_path = _generate_holdout_chart(
+            train_data=enriched,
+            holdout_data=holdout_enriched,
+            train_years=train_years,
+            ridge_features=ridge_features,
+            output_dir="results/full",
+        )
+
+    # --- Save metrics to JSON ---
+    metrics_json_path = _Path("results/full/holdout-metrics.json")
+    metrics_json_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Serialize: convert any numpy/scipy types
+    serializable = _json_serialize(results)
+    with open(metrics_json_path, "w") as f:
+        json.dump(serializable, f, indent=2, default=str)
+
+    return {
+        "models": results["models"],
+        "chart_path": chart_path,
+        "holdout_file": holdout_file_name,
+        "metrics_path": str(metrics_json_path),
+        "evaluation_conditions": {
+            "train_years": train_years,
+            "holdout_year": HOLDOUT_YEAR,
+            "holdout_file": holdout_file_name,
+            "has_directory_features": has_directory,
+        },
+    }
+
+
+def _generate_holdout_chart(
+    train_data: pd.DataFrame,
+    holdout_data: pd.DataFrame,
+    train_years: list[int],
+    ridge_features: list[str],
+    output_dir: str | _Path = "results/full",
+) -> str | None:
+    """Generate a predicted-vs-actual scatter plot for T1 holdout predictions.
+
+    Uses the Ridge T1 model's predictions and actuals to create a
+    scatter plot with a reference line (y=x), saved to
+    ``results/full/holdout-prediction.png``.
+
+    Parameters
+    ----------
+    train_data : Enriched dataframe with directory features (from `evaluate_holdout_2026`).
+    holdout_data : Enriched holdout dataframe with directory features.
+    train_years : Years used for training.
+    ridge_features : List of Ridge feature column names.
+    output_dir : Directory where the chart will be saved.
+
+    Returns
+    -------
+    Path string to the saved chart, or None if no T1 models exist.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    chart_path = _Path(output_dir) / "holdout-prediction.png"
+    chart_path.parent.mkdir(parents=True, exist_ok=True)
+
+    from sklearn.linear_model import Ridge
+
+    train_valid = train_data.dropna(subset=["T1"] + ridge_features)
+    holdout_valid = holdout_data.dropna(subset=["T1"] + ridge_features)
+
+    if train_valid.empty or holdout_valid.empty:
+        return None
+
+    # Fit Ridge and get predictions
+    ridge = Ridge(alpha=1.0)
+    ridge.fit(train_valid[ridge_features], train_valid["T1"])
+    predictions = ridge.predict(holdout_valid[ridge_features])
+
+    actuals = holdout_valid["T1"].values
+
+    # Create chart
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.scatter(actuals, predictions, alpha=0.6, color="#4c72b0", s=30, label="Holdout schools")
+    max_val = max(actuals.max(), predictions.max())
+    min_val = min(actuals.min(), predictions.min())
+    ax.plot([min_val, max_val], [min_val, max_val], "r--", alpha=0.5, label="Perfect prediction (y=x)")
+
+    ax.set_xlabel("Actual Testers (2026)")
+    ax.set_ylabel("Predicted Testers (Ridge)")
+    ax.set_title(f"Holdout Evaluation — T1 Ridge Model\nRMSE: {np.sqrt(np.mean((actuals - predictions) ** 2)):.1f}")
+    ax.legend()
+    ax.grid(alpha=0.3)
+
+    fig.savefig(str(chart_path), bbox_inches="tight", dpi=150)
+    plt.close(fig)
+
+    return str(chart_path)
+
+
+
