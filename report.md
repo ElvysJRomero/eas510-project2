@@ -14,9 +14,7 @@ This project asks: **Which feeder-school characteristics reliably predict SHSAT 
 
 ### 2.1 Sources
 
-SHSAT feeder-school outcome data were obtained from official New York City Department of Education publications. Four development years (fall 2022 through fall 2025) comprise 2,704 observations. A fifth workbook (fall 2026) is held out chronologically and was not accessed during model development. All files are stored locally under `data/raw/shsat/` and are gitignored.
-
-Middle-school directory data from fall 2021 through fall 2025 were similarly sourced from public DOE publications and stored under `data/raw/directory/`. The directory files were processed by `src/directory.py` into nine per-school features.
+SHSAT feeder-school outcome data were obtained from official New York City Department of Education publications. Four development years (fall 2022 through fall 2025) comprise 2,704 observations, bundled in `data/sample/` and fully available under `data/raw/shsat/`. The 2026 workbook is held out chronologically and was not accessed during model development. Middle-school directory data (fall 2021–2025) from public DOE publications are similarly under `data/raw/directory/` and processed by `src/directory.py` into nine per-school features.
 
 ### 2.2 Observations and Features
 
