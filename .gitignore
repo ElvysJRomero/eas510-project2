@@ -22,7 +22,7 @@ tasks/
 docs/roadmap.md
 
 # Notebook checkpoints
-.ipynb_checkpoints/
+**/.ipynb_checkpoints/
 
 # OS files
 .DS_Store
