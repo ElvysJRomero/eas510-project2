@@ -1,5 +1,4 @@
-# Raw SHSAT data (downloaded from NYC DOE / InfoHub)
-data/raw/
+# Processed outputs (generated, not committed)
 data/processed/
 
 # Python caches
